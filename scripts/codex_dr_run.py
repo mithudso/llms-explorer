@@ -185,6 +185,10 @@ def codex_binary() -> str | None:
     return os.environ.get("DR_CODEX_BIN") or shutil.which("codex")
 
 
+# One exec argument may not exceed 128 KiB on Linux; stay well below it.
+MAX_CONFIG_ARGUMENT_BYTES = 100_000
+
+
 def disabled_skill_config(run_dir: Path) -> str:
     """Disable actual skill folders, including both symlink and canonical paths.
 
@@ -217,7 +221,14 @@ def disabled_skill_config(run_dir: Path) -> str:
     # JSON string quoting is valid for these TOML string values; this is not a
     # shell command and no path is interpolated into shell code.
     entries = ",".join("{path=" + json.dumps(path) + ",enabled=false}" for path in sorted(paths))
-    return "skills.config=[" + entries + "]"
+    override = "skills.config=[" + entries + "]"
+    if len(override.encode()) > MAX_CONFIG_ARGUMENT_BYTES:
+        # Linux refuses any single exec argument over 128 KiB (MAX_ARG_STRLEN), so a host
+        # with thousands of skills could not start a worker at all. Host discovery stays off
+        # through `--enable skip_host_skill_discovery`, `--ignore-user-config` and
+        # `--disable skill_search`, which build_command always passes.
+        return "skills.config=[]"
+    return override
 
 
 def build_command(binary: str, model: str, effort: str, run_dir: Path, research_dir: Path, output: Path, tool_free: bool = False) -> list[str]:

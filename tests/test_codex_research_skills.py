@@ -270,13 +270,26 @@ class AdapterTests(unittest.TestCase):
             (codex / "skills").mkdir(parents=True)
             alias = codex / "skills/claude-research"
             alias.symlink_to(skill, target_is_directory=True)
-            with patch.dict(os.environ, {"CODEX_HOME": str(codex)}):
+            with patch.dict(os.environ, {"CODEX_HOME": str(codex), "HOME": str(root / "home")}):
                 override = adapter.disabled_skill_config(root / "work")
             self.assertIn(json.dumps(str(alias)), override)
             self.assertIn(json.dumps(str(skill.resolve())), override)
             self.assertIn(json.dumps(str(skill.resolve() / "SKILL.md")), override)
             self.assertIn("enabled=false", override)
             self.assertTrue(alias.is_symlink())
+
+    def test_skill_disablement_stays_under_the_linux_argument_limit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            codex = root / "codex"
+            for index in range(1500):
+                skill = codex / "skills" / (f"skill-{index:04d}-" + "x" * 40)
+                skill.mkdir(parents=True)
+                (skill / "SKILL.md").write_text("---\nname: s\n---\n")
+            with patch.dict(os.environ, {"CODEX_HOME": str(codex), "HOME": str(root / "home")}):
+                override = adapter.disabled_skill_config(root / "work")
+            self.assertLessEqual(len(override.encode()), adapter.MAX_CONFIG_ARGUMENT_BYTES)
+            self.assertEqual(override, "skills.config=[]")
 
     def test_workers_only_validate_and_use_codex_tools(self):
         brief = "Use `WebSearch` and `WebFetch`, use the Write tool. Then `python3 /shared/dr_run.py concept-done run-slug /run/claims.json`."
