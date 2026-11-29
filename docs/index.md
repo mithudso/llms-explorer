@@ -38,6 +38,8 @@ repository. The rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ## operations
 
+- [[research-library-private-phrases]] -- find, erase or mask customer names and forbidden topics in the research library, with the traps of a redaction
+
 
 ## history
 
