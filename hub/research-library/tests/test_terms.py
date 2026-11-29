@@ -83,3 +83,22 @@ def test_the_search_is_owner_local_and_writes_its_findings_to_private_files(stor
     for path in (out / "report.json", out / "concept-ids.txt"):
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert stat.S_IMODE(out.stat().st_mode) == 0o700
+
+
+def test_a_list_of_plain_phrases_finds_the_same_text_as_a_phrase_at_a_time():
+    import re
+
+    from research_library_service.terms import compile_terms
+
+    phrases = ["Acme Corp", "Globex", "R2 D2", "initech-llc"]
+    text = ("Acme  Corp, acme_corp and ACME-CORP; globex.com but not globexes or pre-globex1; "
+            "r2\nd2 and r2d2; initech-llc, _initech-llc_ and initechllc. Acme Corporation.")
+    together = [(m.start(), m.group()) for m in compile_terms(phrases).finditer(text)]
+    apart = sorted((m.start(), m.group()) for phrase in phrases
+                   for m in compile_terms([phrase]).finditer(text))
+    assert together == apart and len(together) == 7
+    # A phrase that starts or ends with a mark keeps its own edges beside the plain ones.
+    mixed = compile_terms(["Acme Corp", "c++", ".net"])
+    assert [m.group() for m in mixed.finditer("acme corp wrote c++ for .net, not abc++ or acme corps")] \
+        == ["acme corp", "c++", ".net"]
+    assert re.IGNORECASE & mixed.flags

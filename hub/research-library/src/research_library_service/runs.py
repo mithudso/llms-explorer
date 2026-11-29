@@ -84,6 +84,21 @@ def _options(value):
     return value
 
 
+def _stored_sha(manifest):
+    """The hash of the body a file's row now stores.
+
+    A file is named by the hash of its original body. A file whose private phrases were masked
+    in place keeps that name and records the hash of its masked body under ``redaction``.
+    """
+    redaction = manifest.get("redaction")
+    if redaction is None:
+        return manifest["body_utf8_sha256"]
+    stored = redaction.get("stored_utf8_sha256") if isinstance(redaction, dict) else None
+    if not isinstance(stored, str) or not re.fullmatch(r"[0-9a-f]{64}", stored):
+        raise Conflict("Invalid stored artifact manifest")
+    return stored
+
+
 def _page_limit(value):
     if type(value) is not int or not 1 <= value <= 100:
         raise ValueError("Page limit must be 1..100")
@@ -623,7 +638,7 @@ class ResearchRunStore:
                 raise Conflict("Stored artifact chunk checksum mismatch")
             blocks.append(raw)
         raw = b"".join(blocks)
-        if len(raw) != manifest["byte_count"] or digest(raw) != manifest["body_utf8_sha256"]:
+        if len(raw) != manifest["byte_count"] or digest(raw) != _stored_sha(manifest):
             raise Conflict("Stored artifact body checksum mismatch")
         try:
             body = raw.decode("utf-8")

@@ -1133,6 +1133,13 @@ class LibraryStore:
         return purge_rows(self, terms, apply=apply, include_held=include_held,
                           include_bodies=include_bodies, actor=actor)
 
+    def redact_rows(self, terms, apply=False, include_held=False, journal_file=None,
+                    actor="local-admin"):
+        """Owner-local masking of private phrases inside research runs, in place."""
+        from .redact_rows import redact_rows
+        return redact_rows(self, terms, apply=apply, include_held=include_held,
+                           journal_file=journal_file, actor=actor)
+
     def place_parents(self, apply=False, past_holds=False, actor="local-admin"):
         """Owner-local recording of suggested parent links; see the family_place module."""
         from .family_place import place_parents

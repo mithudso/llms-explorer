@@ -9,6 +9,7 @@ import re
 import sys
 from pathlib import Path
 
+from . import redact_rows
 from .environment import load_environment
 from .service import MAX_REQUEST_BYTES, Service, public_error
 
@@ -74,6 +75,17 @@ def parser():
                       help="Also erase a run that an owner holds a live lease on")
     rows.add_argument("--bodies", action="store_true",
                       help="Also read source snapshot and file bodies, which takes longer")
+    redact = commands.add_parser(
+        "redact-rows",
+        help="Mask private phrases inside research runs in place and keep the runs; "
+             "owner-local, a dry run unless --apply")
+    redact.add_argument("--terms-file", required=True, help="One private phrase per line")
+    redact.add_argument("--apply", action="store_true")
+    redact.add_argument("--journal-file",
+                        help="Private file that receives each original text and its place; "
+                             "required with --apply")
+    redact.add_argument("--include-held", action="store_true",
+                        help="Also mask a run that an owner holds a live lease on")
     place = commands.add_parser(
         "place-parents",
         help="Record the parent links an import suggested; owner-local, a dry run unless --apply")
@@ -194,6 +206,14 @@ def main(argv=None, *, service=None, input_stream=None) -> int:
             operation, arguments = "purge_rows", {
                 "terms": phrases, "apply": args.apply, "include_held": args.include_held,
                 "include_bodies": args.bodies}
+        elif args.command == "redact-rows":
+            with open(args.terms_file, encoding="utf-8") as source:
+                phrases = [line.strip() for line in source if line.strip()]
+            # A long run says how far it is on the error stream, in counts only.
+            redact_rows.PROGRESS = lambda note: print(note, file=sys.stderr, flush=True)
+            operation, arguments = "redact_rows", {
+                "terms": phrases, "apply": args.apply, "include_held": args.include_held,
+                "journal_file": args.journal_file}
         elif args.command == "provision":
             operation, arguments = "provision", {"wait_seconds": args.wait}
         elif args.command == "search":

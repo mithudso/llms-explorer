@@ -42,7 +42,7 @@ uv export --directory hub/research-library --frozen --no-dev --no-emit-project \
 uv venv --python 3.13 "$runtime/.venv"
 uv pip sync --python "$runtime/.venv/bin/python" "$runtime/requirements.txt"
 uv pip install --python "$runtime/.venv/bin/python" --no-deps \
-  "$runtime/wheels/research_library_service-0.2.8-py3-none-any.whl"
+  "$runtime/wheels/research_library_service-0.2.9-py3-none-any.whl"
 ```
 
 Create an owner-only server environment file using a local secret manager or
@@ -318,6 +318,40 @@ run it again. `--bodies` also reads source snapshot and file bodies. Rows that b
 concept are counted in `concept_rows_with_a_phrase` and left for `purge-concepts`. The answer
 holds counts and the kind of each run (`run_shapes`), never a phrase, an identity or a subject,
 and `still_holding` says what a second read still finds.
+
+## Mask a phrase inside research runs and keep the runs
+
+`purge-rows` erases a run that holds a phrase, with its saved progress. `redact-rows` keeps
+the run and masks the phrase in place:
+
+```sh
+"$python_bin" -m research_library_service.cli --env-file "$server_env" \
+  redact-rows --terms-file terms.txt           # reports what it would mask
+"$python_bin" -m research_library_service.cli --env-file "$server_env" \
+  redact-rows --terms-file terms.txt --apply --journal-file "$HOME/.local/share/research-library/redaction.jsonl"
+```
+
+It masks the run and each stored revision, its ledger items and their revisions, the receipts
+kept for retried requests, each file body, and the search units made from a body. A mask is as
+long as the text it replaces, in characters and in UTF-8 bytes, and keeps white space: `Acme
+Corp` becomes `xxxx xxxx`. So a file keeps its size, recorded byte offsets stay right, and only
+the 512 KB parts and the search units that held a phrase are written again. The search indexes
+embed the replaced units again, which the database bills.
+
+| What | After a redaction |
+|---|---|
+| A run, its revision numbers and its files | Unchanged. Nothing is erased. |
+| A file's identity and `body_utf8_sha256` | Unchanged. They name the original body, which is no longer stored. |
+| `redaction` on a file's row | New. `stored_utf8_sha256` is the hash of the body now stored. |
+| A publisher's or compiler's check of a masked file | Fails, because the file is no longer what they wrote. Compile or publish it again. |
+| A ledger key, a file's name, kind and metadata, a field name, every source | Left as they are and counted under `left`. Use `purge-rows` for those. |
+
+`--apply` needs `--journal-file`. Each original text is appended there with its place before
+the row is changed, in a file only you can read. It is the one copy of what was masked: keep it
+private, or delete it once you are sure. A run that an owner holds a live lease on is skipped
+unless `--include-held` is given. The command can be stopped and run again: what is already
+masked no longer matches. Progress goes to the error stream, in counts only. Afterwards,
+`find-terms --bodies` is the independent check that nothing is left.
 
 ## Record suggested parent links
 

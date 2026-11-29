@@ -35,15 +35,22 @@ def compile_terms(terms):
     """
     if not isinstance(terms, list) or not 1 <= len(terms) <= MAX_TERMS:
         raise ValueError("Give 1..500 private phrases")
-    patterns = []
+    before, after = r"(?<![^\W_])", r"(?![^\W_])"
+    # Each phrase with whether it starts and whether it ends with a letter or a digit.
+    parts = []
     for term in sorted({" ".join(str(t).split()) for t in terms}, key=len, reverse=True):
         if not term or len(term) > MAX_TERM_CHARS or not _WORD.search(term):
             raise ValueError("A private phrase must hold a letter or a digit, in 200 characters")
-        body = r"[\s_-]+".join(re.escape(word) for word in term.split(" "))
-        before = r"(?<![^\W_])" if _WORD.match(term[0]) else ""
-        after = r"(?![^\W_])" if _WORD.match(term[-1]) else ""
-        patterns.append(before + body + after)
-    return re.compile("|".join(patterns), re.IGNORECASE | re.UNICODE)
+        parts.append((r"[\s_-]+".join(re.escape(word) for word in term.split(" ")),
+                      bool(_WORD.match(term[0])), bool(_WORD.match(term[-1]))))
+    if all(first and last for _, first, last in parts):
+        # The usual list. The two edge checks are made once for each place in the text, not
+        # once for each phrase: a large body is read several times faster, with the same result.
+        pattern = before + "(?:" + "|".join(body for body, _, _ in parts) + ")" + after
+    else:
+        pattern = "|".join((before if first else "") + body + (after if last else "")
+                           for body, first, last in parts)
+    return re.compile(pattern, re.IGNORECASE | re.UNICODE)
 
 
 def _paths(value, matcher, prefix=""):
