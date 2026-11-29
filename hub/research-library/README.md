@@ -42,7 +42,7 @@ uv export --directory hub/research-library --frozen --no-dev --no-emit-project \
 uv venv --python 3.13 "$runtime/.venv"
 uv pip sync --python "$runtime/.venv/bin/python" "$runtime/requirements.txt"
 uv pip install --python "$runtime/.venv/bin/python" --no-deps \
-  "$runtime/wheels/research_library_service-0.2.9-py3-none-any.whl"
+  "$runtime/wheels/research_library_service-0.2.10-py3-none-any.whl"
 ```
 
 Create an owner-only server environment file using a local secret manager or
@@ -351,7 +351,9 @@ embed the replaced units again, which the database bills.
 the row is changed, in a file only you can read. It is the one copy of what was masked: keep it
 private, or delete it once you are sure. A run that an owner holds a live lease on is skipped
 unless `--include-held` is given. The command can be stopped and run again: what is already
-masked no longer matches. Progress goes to the error stream, in counts only.
+masked no longer matches. Progress goes to the error stream, in counts only. Most of the time
+goes to waiting for the database, so files are read and masked eight at a time; `--workers`
+sets another number from 1 to 16.
 
 Run it while nothing archives or publishes files. A run or a ledger item that a writer saves
 while the command reads is not written over: it is counted under `changed_meanwhile`. A file
