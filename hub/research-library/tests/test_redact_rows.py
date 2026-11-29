@@ -218,7 +218,7 @@ def test_what_names_a_row_is_left_and_counted(runs, tmp_path):
     runs.test_clock[0] += 1000
     report = runs.store.redact_rows(PHRASES, apply=True, journal_file=journal(tmp_path))
     # A row holds the phrase in its key and in a field name; so do its revision and receipts.
-    assert report["left"]["ledger keys"] >= 2 and report["left"]["field names"] >= 2
+    assert report["left"]["row names"] >= 2 and report["left"]["field names"] >= 2
     assert report["left"]["file names and labels"] == 2
     assert report["left"]["source rows"] >= 1 and report["left"]["source bodies"] == 1
     assert runs.run_ledger(rid)["items"][0]["key"] == "acme-corp"
@@ -280,3 +280,76 @@ def test_the_redaction_is_owner_local_and_the_command_prints_counts(runs, tmp_pa
     applied = json.loads(capsys.readouterr().out)
     assert applied["applied"] is True and applied["journal"] == journal(tmp_path)
     assert runs.run_get(rid)["subject"] == "xxxx xxxx rollout"
+
+
+def test_a_retried_request_gets_a_lease_token_that_still_works(runs, tmp_path):
+    made = runs.run_create("dr", "Acme Corp rollout", "Research the exact requested scope",
+                           "Acme Corp agent", request_id="create-1")
+    rid = made["run"]["_id"]
+    report = runs.store.redact_rows(PHRASES, apply=True, include_held=True,
+                                    journal_file=journal(tmp_path))
+    # An owner label names who holds a lease, so it stays, also in the receipt's copies.
+    assert report["left"]["row names"] >= 3 and report["left"]["lease rows"] == 1
+    assert runs.run_get(rid)["owner"] == "Acme Corp agent"
+    replay = runs.run_create("dr", "Acme Corp rollout", "Research the exact requested scope",
+                             "Acme Corp agent", request_id="create-1")
+    assert replay["lease_token"] == made["lease_token"]
+    assert replay["run"]["subject"] == "xxxx xxxx rollout"
+    saved = runs.run_checkpoint(rid, {"state": "running"}, 1, replay["lease_token"],
+                                "Acme Corp agent")
+    assert saved["run"]["state"] == "running" and saved["run"]["subject"] == "xxxx xxxx rollout"
+
+
+def interleave(runs, collection, method, change):
+    """Run ``change`` once, just before the first such call on a collection."""
+    database, done = runs.store.database, []
+
+    def hook(name, called):
+        if not done and name.endswith(collection) and called == method:
+            done.append(True)
+            change(database.raw)
+        return False
+    database.fail = hook
+
+
+def test_a_ledger_item_saved_again_meanwhile_is_not_written_over(runs, tmp_path):
+    rid, _, _ = run(runs)
+    items = runs.run_items.name
+    interleave(runs, "run_items", "update_one", lambda raw: raw[items].update_one(
+        {"run_id": rid}, {"$set": {"data": {"label": "a newer answer"}, "revision": 2}}))
+    report = runs.store.redact_rows(PHRASES, apply=True, journal_file=journal(tmp_path))
+    assert report["skipped"]["changed_meanwhile"] == 1 and "run_items" not in report["masked"]
+    assert runs.run_ledger(rid)["items"][0]["data"] == {"label": "a newer answer"}
+
+
+def test_a_file_that_changed_meanwhile_waits_for_the_next_pass(runs, tmp_path):
+    _, aid, _ = run(runs)
+    files = runs.artifacts.name
+    interleave(runs, "artifact_chunks", "insert_many", lambda raw: raw[files].update_one(
+        {"_id": aid}, {"$set": {"seen_by": "another writer"}}))
+    first = runs.store.redact_rows(PHRASES, apply=True, journal_file=journal(tmp_path))
+    assert first["skipped"]["changed_meanwhile"] == 1 and "files" not in first["masked"]
+    assert runs.artifact_get(aid)["text"] == BODY
+    # The masked part of the first attempt is stored already; the next pass uses it.
+    assert runs.artifact_chunks.count_documents({}) == 2
+    second = runs.store.redact_rows(PHRASES, apply=True, journal_file=journal(tmp_path))
+    assert second["masked"] == {"files": 1} and second["skipped"]["changed_meanwhile"] == 0
+    assert runs.artifact_get(aid)["text"] == MASKED
+    assert runs.artifact_chunks.count_documents({}) == 1
+
+
+def test_units_indexed_from_the_old_text_meanwhile_go_on_the_next_pass(runs, tmp_path):
+    search = ArtifactSearch(runs)
+    _, aid, _ = run(runs, index=True)
+    old = search.collection.find_one({"artifact_id": aid})
+    runs.store.redact_rows(PHRASES, apply=True, journal_file=journal(tmp_path))
+    masked = search.collection.find_one({"artifact_id": aid})
+    assert masked["_id"] != old["_id"] and "acme" not in masked["search_text"].lower()
+    # An indexing run that read the file before it was masked stores its units afterwards.
+    search.collection.insert_one(old)
+    report = runs.store.redact_rows(PHRASES, apply=True, journal_file=journal(tmp_path))
+    assert report["masked"] == {"search_units": 1} and report["places"] == 0
+    assert [row["_id"] for row in search.collection.find({"artifact_id": aid})] == [masked["_id"]]
+    assert "acme" not in everything(runs)
+    assert runs.store.redact_rows(PHRASES, apply=True,
+                                  journal_file=journal(tmp_path))["masked"] == {}

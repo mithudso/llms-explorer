@@ -344,14 +344,24 @@ embed the replaced units again, which the database bills.
 | A file's identity and `body_utf8_sha256` | Unchanged. They name the original body, which is no longer stored. |
 | `redaction` on a file's row | New. `stored_utf8_sha256` is the hash of the body now stored. |
 | A publisher's or compiler's check of a masked file | Fails, because the file is no longer what they wrote. Compile or publish it again. |
-| A ledger key, a file's name, kind and metadata, a field name, every source | Left as they are and counted under `left`. Use `purge-rows` for those. |
+| A ledger key, an owner label, a file's name, kind and metadata, a field name, every source | Left as they are and counted under `left`. Use `purge-rows` for those. |
+| A receipt's copy of a lease, an owner label, a ledger key or a file's name | Left, so that a retried request still gets an answer that works. |
 
 `--apply` needs `--journal-file`. Each original text is appended there with its place before
 the row is changed, in a file only you can read. It is the one copy of what was masked: keep it
 private, or delete it once you are sure. A run that an owner holds a live lease on is skipped
 unless `--include-held` is given. The command can be stopped and run again: what is already
-masked no longer matches. Progress goes to the error stream, in counts only. Afterwards,
-`find-terms --bodies` is the independent check that nothing is left.
+masked no longer matches. Progress goes to the error stream, in counts only.
+
+Run it while nothing archives or publishes files. A run or a ledger item that a writer saves
+while the command reads is not written over: it is counted under `changed_meanwhile`. A file
+that is indexed in that moment can keep search units of its old text, which the next pass
+replaces. So run it again until `masked` is empty, and then let `find-terms --bodies` confirm
+that nothing is left.
+
+A masked body keeps the length and the white space of the original, and `body_utf8_sha256`
+still names the original body. Someone who can read the library could therefore test a guessed
+phrase against that hash. Erase the run with `purge-rows` when that is not acceptable.
 
 ## Record suggested parent links
 

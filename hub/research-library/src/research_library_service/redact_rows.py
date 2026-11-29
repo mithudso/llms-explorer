@@ -15,8 +15,14 @@ The name stays. The file's row gains ``redaction``, which holds the hash of the 
 A publisher's or a compiler's own check of a masked file no longer passes, which is correct:
 the file is no longer what they wrote.
 
-What names a row stays as it is and is counted under ``left``: a ledger key, a file's name, kind
-and metadata, a field name, and every source. Use ``purge-rows`` for those.
+What names a row stays as it is and is counted under ``left``: a ledger key, an owner label, a
+file's name, kind and metadata, a field name, and every source. A receipt's copy of such a name
+stays too, so that a retried request still gets an answer that works. Use ``purge-rows`` for
+those.
+
+Run it while nothing archives or publishes files. A run that is saved, or a file that is indexed,
+while this reads is counted under ``changed_meanwhile`` or is put right by the next pass, so
+run it until a pass masks nothing.
 
 It reads first and reports what it would mask. It writes only with ``apply=True``, and then it
 first appends each original text with its place to ``journal_file``, a private file that makes
@@ -29,10 +35,11 @@ import os
 import secrets
 import time
 
-from .artifact_search import ArtifactSearch
+from .artifact_search import UNIT_SCHEMA, ArtifactSearch
 from .models import CHUNK_BYTES, MANAGED_BY, Conflict, digest
 from .purge import _collection, _scan
 from .purge_rows import CONCEPT_ROWS, SOURCE_OWNED, _stored
+from .queries import MODEL
 from .runs import ResearchRunStore
 from .terms import _paths, compile_terms
 
@@ -40,20 +47,28 @@ SCHEMA = "research-redaction/v1"
 ACTOR = "local-redaction"
 # One mask letter for each UTF-8 width, so that a mask keeps both counts.
 MASKS = {1: "x", 2: "×", 3: "╳", 4: "\U0001d5d1"}
-# Rows that are masked whole, with the fields that name or seal a row and so stay as they are,
-# and the field that names the row's run.
+# Rows that are masked whole: the collection, the paths inside a row that name or seal something
+# and so stay as they are, the field that names the row's run, and whether a writer can save the
+# row again, in which case a change is bound to the revision that was read.
 ROWS = (
-    ("runs", ("_id", "managed_by", "schema"), "_id"),
-    ("run_versions", ("_id", "managed_by", "schema", "run_id", "content_sha256"), "run_id"),
-    ("run_items", ("_id", "managed_by", "run_id", "key"), "run_id"),
+    ("runs", ("_id", "managed_by", "schema", "owner"), "_id", True),
+    ("run_versions", ("_id", "managed_by", "schema", "owner", "run_id", "content_sha256"),
+     "run_id", False),
+    ("run_items", ("_id", "managed_by", "run_id", "key"), "run_id", True),
     ("item_versions", ("_id", "managed_by", "run_id", "item_id", "key", "content_sha256"),
-     "run_id"),
-    ("receipts", ("_id", "managed_by", "request_sha256"), None),
+     "run_id", False),
+    # A receipt answers a retried request. Its copies of a lease, an owner label, a ledger key
+    # and a file's name must stay equal to the rows they copy, or that answer would not work.
+    ("receipts", ("_id", "managed_by", "request_sha256", "request_id", "result.request_id",
+                  "result.lease", "result.run.owner", "result.item.key", "result.artifact.name",
+                  "result.artifact.kind", "result.artifact.metadata",
+                  "result.artifact.trusted_provenance"), None, False),
 )
 # A stored revision is sealed with the hash of the row it was made from.
 SEALED = {"run_versions": "run_id", "item_versions": "item_id"}
 # Rows whose text names a file. A file's name is part of its identity.
 FILE_ROWS = ("artifacts", "artifact_heads")
+LEASE_ROWS = ("run_leases", "leases")
 BODY_PAGE = 8
 ATTEMPTS = 4
 # The command line sets this to report how far a long run is. It is given counts only.
@@ -75,17 +90,25 @@ def _swap(text, matcher):
     return matcher.sub(mask, text), found
 
 
-def _masked(value, matcher, found, path=""):
-    """A copy of a stored value with every phrase masked; ``found`` gains each original text."""
+def _masked(value, matcher, found, path, keep=(), kept=None):
+    """A copy of a stored value with every phrase masked; ``found`` gains each original text.
+
+    A value at one of the ``keep`` paths is returned as it is, and ``kept`` gains its path when
+    it holds a phrase.
+    """
+    if path in keep:
+        if _holds(value, matcher):
+            kept.append(path)
+        return value
     if isinstance(value, str):
         masked, hits = _swap(value, matcher)
-        found.extend({"path": path or ".", **hit} for hit in hits)
+        found.extend({"path": path, **hit} for hit in hits)
         return masked
     if isinstance(value, dict):
-        return {key: _masked(item, matcher, found, f"{path}.{key}" if path else str(key))
+        return {key: _masked(item, matcher, found, f"{path}.{key}", keep, kept)
                 for key, item in value.items()}
     if isinstance(value, list):
-        return [_masked(item, matcher, found, f"{path}[{index}]")
+        return [_masked(item, matcher, found, f"{path}[{index}]", keep, kept)
                 for index, item in enumerate(value)]
     return value
 
@@ -166,19 +189,20 @@ def _seal(name, row):
 def _rows(store, matcher, apply, journal, skip, state):
     """Mask the rows of every run, and the receipts."""
     names = set(store.database.list_collection_names())
-    for name, fixed, owner in ROWS:
+    left = state["left"]
+    for name, keep, owner, saved_again in ROWS:
         collection, rows = _collection(store, name), 0
         for row in _stored(store, name, names):
             rid = row.get(owner) if owner else None
             if rid in skip:
                 continue
-            if _holds({key: row[key] for key in fixed if key in row}, matcher):
-                state["left"]["ledger keys"] = state["left"].get("ledger keys", 0) + 1
+            found, kept = [], []
+            masked = {key: _masked(value, matcher, found, key, keep, kept)
+                      for key, value in row.items()}
+            if kept:
+                left["row names"] = left.get("row names", 0) + 1
             if _named(row, matcher):
-                state["left"]["field names"] = state["left"].get("field names", 0) + 1
-            found = []
-            masked = {key: _masked(value, matcher, found, key)
-                      for key, value in row.items() if key not in fixed}
+                left["field names"] = left.get("field names", 0) + 1
             if not found:
                 continue
             changed = {key: value for key, value in masked.items() if value != row[key]}
@@ -191,8 +215,9 @@ def _rows(store, matcher, apply, journal, skip, state):
             if not apply:
                 continue
             journal.write(name, row["_id"], found)
-            # A run can be saved again while this reads; such a run is left for the next pass.
-            guard = {"revision": row["revision"]} if name == "runs" else {}
+            # A writer can save the row again while this reads. Its newer row is not written
+            # over: the row is counted and left for the next pass.
+            guard = {"revision": row["revision"]} if saved_again else {}
             written = _retry(lambda: collection.update_one(
                 store._owned({"_id": row["_id"], **guard}), {"$set": changed}))
             if written.matched_count != 1:
@@ -201,6 +226,31 @@ def _rows(store, matcher, apply, journal, skip, state):
         if rows:
             state["masked"][name] = rows
         _note(f"redact-rows: {name} read, {rows} rows hold a phrase")
+
+
+def _unit_swaps(store, search, manifest, text, session=None):
+    """The stored search units of a file that no longer match its text.
+
+    Each comes with the unit that takes its place, or with nothing when that unit is already
+    stored. A file that was never indexed gains no unit, and a unit made for another search
+    model is left alone.
+    """
+    scope = store._owned({"run_id": manifest["run_id"], "artifact_id": manifest["_id"]})
+    stored = list(search.collection.find(
+        scope, {"_id": 1, "unit_index": 1, "schema": 1, "model": 1}, session=session))
+    if not stored:
+        return []
+    present = {row["_id"] for row in stored}
+    wanted = {row["unit_index"]: row for row in search._units(manifest, text)}
+    swaps = []
+    for row in stored:
+        unit = wanted.get(row.get("unit_index"))
+        if (unit is None or unit["_id"] == row["_id"] or row.get("schema") != UNIT_SCHEMA
+                or row.get("model") != MODEL):
+            continue
+        swaps.append((row["_id"], None if unit["_id"] in present else unit))
+        present.add(unit["_id"])
+    return swaps
 
 
 def _file(store, runs, search, manifest, matcher, apply, journal, state):
@@ -212,7 +262,9 @@ def _file(store, runs, search, manifest, matcher, apply, journal, state):
         state["unreadable_files"] += 1
         return
     masked, found = _swap(body, matcher)
-    if not found:
+    # A file that was indexed while an earlier pass masked it can still have units of its old
+    # text. They are looked for in every file that was masked before.
+    if not found and "redaction" not in manifest:
         return
     raw = masked.encode("utf-8")
     if len(raw) != manifest["byte_count"] or len(masked) != len(body):
@@ -225,35 +277,36 @@ def _file(store, runs, search, manifest, matcher, apply, journal, state):
         if cid != manifest["chunks"][index]:
             fresh[cid] = {"_id": cid, "managed_by": MANAGED_BY, "data": piece,
                           "byte_count": len(piece), "sha256": digest(piece)}
-    # Replace exactly the search units whose text changed, and only where the file was indexed.
-    scope = store._owned({"run_id": manifest["run_id"], "artifact_id": aid})
-    indexed = {row["_id"] for row in search.collection.find(scope, {"_id": 1})}
-    before = {row["unit_index"]: row["_id"] for row in search._units(manifest, body)}
-    after = {row["unit_index"]: row for row in search._units(manifest, masked)}
-    swaps = [(before[index], row) for index, row in after.items()
-             if before[index] != row["_id"] and before[index] in indexed]
+    swaps = _unit_swaps(store, search, manifest, masked)
+    if not found and not swaps:
+        return
     if apply:
-        _write_file(store, runs, search, manifest, raw, parts, fresh, swaps, found, journal)
+        swaps = _write_file(store, runs, search, manifest, masked, raw, parts, fresh, found,
+                            journal)
     # Counted once the file is written, so that a repeated attempt is not counted twice.
+    state["units"] += len(swaps)
+    state["unit_characters"] += sum(unit["char_count"] for _, unit in swaps if unit)
+    state["runs"].add(manifest["run_id"])
+    if not found:
+        return
     state["files"] += 1
     state["places"] += len(found)
     state["parts"] += len(fresh)
     state["bytes"] += sum(row["byte_count"] for row in fresh.values())
-    state["units"] += len(swaps)
-    state["unit_characters"] += sum(row["char_count"] for _, row in swaps)
     state["trusted"] += manifest.get("trusted_provenance") is not False
-    state["runs"].add(manifest["run_id"])
 
 
-def _write_file(store, runs, search, manifest, raw, parts, fresh, swaps, found, journal):
+def _write_file(store, runs, search, manifest, masked, raw, parts, fresh, found, journal):
+    """Store a masked body and return the search units that were replaced."""
     aid = manifest["_id"]
-    journal.write("artifacts", aid, found)
     chunks = runs.artifact_chunks
-    # A part is named by its content, so one written before a lost connection is found again.
-    present = {row["_id"] for row in chunks.find({"_id": {"$in": sorted(fresh)}}, {"_id": 1})}
-    missing = [row for cid, row in fresh.items() if cid not in present]
-    if missing:
-        chunks.insert_many(missing)
+    if found:
+        journal.write("artifacts", aid, found)
+        # A part is named by its content, so one written before a lost connection is found again.
+        present = {row["_id"] for row in chunks.find({"_id": {"$in": sorted(fresh)}}, {"_id": 1})}
+        missing = [row for cid, row in fresh.items() if cid not in present]
+        if missing:
+            chunks.insert_many(missing)
     previous = manifest.get("redaction") or {}
     redaction = {"schema": SCHEMA, "stored_utf8_sha256": digest(raw),
                  "places": previous.get("places", 0) + len(found), "at": store._date()}
@@ -261,21 +314,28 @@ def _write_file(store, runs, search, manifest, raw, parts, fresh, swaps, found, 
     def swap(session):
         if runs.artifacts.find_one(store._owned({"_id": aid}), session=session) != manifest:
             raise Conflict("A file changed while it was being masked")
-        runs.artifacts.update_one(store._owned({"_id": aid}),
-            {"$set": {"chunks": parts, "redaction": redaction}}, session=session)
+        if found:
+            runs.artifacts.update_one(store._owned({"_id": aid}),
+                {"$set": {"chunks": parts, "redaction": redaction}}, session=session)
+        # Read inside the transaction, so that units indexed a moment ago are seen.
+        swaps = _unit_swaps(store, search, manifest, masked, session)
         if swaps:
             search.collection.delete_many(
                 store._owned({"_id": {"$in": [old for old, _ in swaps]}}), session=session)
-            search.collection.insert_many([row for _, row in swaps], session=session)
+            units = [unit for _, unit in swaps if unit]
+            if units:
+                search.collection.insert_many(units, session=session)
         # A part is stored once by its content: keep one that another file still lists.
         dropped = sorted(set(manifest["chunks"]) - set(parts))
-        kept = {cid for other in runs.artifacts.find(
-            store._owned({"chunks": {"$in": dropped}}), {"chunks": 1}, session=session)
-            for cid in other.get("chunks", [])}
-        free = [cid for cid in dropped if cid not in kept]
-        if free:
-            chunks.delete_many(store._owned({"_id": {"$in": free}}), session=session)
-    store._tx(swap)
+        if dropped:
+            kept = {cid for other in runs.artifacts.find(
+                store._owned({"chunks": {"$in": dropped}}), {"chunks": 1}, session=session)
+                for cid in other.get("chunks", [])}
+            free = [cid for cid in dropped if cid not in kept]
+            if free:
+                chunks.delete_many(store._owned({"_id": {"$in": free}}), session=session)
+        return swaps
+    return store._tx(swap)
 
 
 def _files(store, matcher, apply, journal, skip, state):
@@ -309,11 +369,14 @@ def _left(store, matcher, state):
                   for row in _stored(store, name, names) if _holds(row, matcher))
     concepts = sum(1 for name in CONCEPT_ROWS for row in _stored(store, name, names)
                    if _holds(row, matcher))
+    leases = sum(1 for name in LEASE_ROWS for row in _stored(store, name, names)
+                 if _holds(row, matcher))
     snapshots = _collection(store, "snapshot_chunks")
     bodies = (sum(1 for row in _scan(snapshots, store._owned(), None, BODY_PAGE)
                   if _holds(row, matcher)) if snapshots.name in names else 0)
-    for label, count in (("file names and labels", files), ("source rows", sources),
-                         ("source bodies", bodies), ("concept rows", concepts)):
+    for label, count in (("file names and labels", files), ("lease rows", leases),
+                         ("source rows", sources), ("source bodies", bodies),
+                         ("concept rows", concepts)):
         if count:
             left[label] = count
 
