@@ -2047,3 +2047,9 @@ The user selected the currently connected MCP database for current skills. Prese
 - User request:
   - Resolve all existing MongoDB concept-tree areas through independent evidence review before expanding the frontier, including Voyage AI.
 - This delivery: only the accepted Bulk-write partial completion and ordering scope; preserve other research, holds and queues.
+
+## Fact store architecture strategies
+
+- User request:
+  - Run the full-suite workflow on data storage strategy and schema for massive fact stores, including whether the topical llms method is sound and how to store the research library in SKaaS.
+- This delivery: the 12 concepts above the viability threshold under the 12-concept cap, their packs, reader pages and tree nodes; preserve other research, holds and queues.
