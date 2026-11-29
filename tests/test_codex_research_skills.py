@@ -291,6 +291,37 @@ class AdapterTests(unittest.TestCase):
             self.assertLessEqual(len(override.encode()), adapter.MAX_CONFIG_ARGUMENT_BYTES)
             self.assertEqual(override, "skills.config=[]")
 
+    def test_oversized_skill_list_gives_the_worker_a_private_home(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            skill = root / "codex/skills/research"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\nname: research\n---\n")
+            (root / "codex/auth.json").write_text("{}")
+            env = {"CODEX_HOME": str(root / "codex"), "HOME": str(root / "home"),
+                   "XDG_CACHE_HOME": str(root / "cache")}
+            (root / "home").mkdir()
+            with patch.dict(os.environ, env):
+                self.assertEqual(adapter.isolated_worker_env(root / "work"), (None, None))
+                with patch.object(adapter, "MAX_CONFIG_ARGUMENT_BYTES", 10):
+                    private_env, private = adapter.isolated_worker_env(root / "work")
+                    self.assertEqual(adapter.disabled_skill_config(root / "work"), "skills.config=[]")
+                    self.assertNotEqual(private_env["HOME"], str(root / "home"))
+                    self.assertEqual(private_env["CODEX_HOME"], str(private / "codex"))
+                    self.assertEqual((private / "codex/auth.json").resolve(), (root / "codex/auth.json").resolve())
+                    self.assertEqual(private_env["HUB_DIR"], str(root / "home/.global-ai-hub"))
+                    shutil.rmtree(private)
+
+    def test_host_skills_allow_switch_skips_the_private_home(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            skill = root / "codex/skills/research"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\nname: research\n---\n")
+            env = {"CODEX_HOME": str(root / "codex"), "HOME": str(root / "home"), "DR_HOST_SKILLS": "allow"}
+            with patch.dict(os.environ, env), patch.object(adapter, "MAX_CONFIG_ARGUMENT_BYTES", 10):
+                self.assertEqual(adapter.isolated_worker_env(root / "work"), (None, None))
+
     def test_workers_only_validate_and_use_codex_tools(self):
         brief = "Use `WebSearch` and `WebFetch`, use the Write tool. Then `python3 /shared/dr_run.py concept-done run-slug /run/claims.json`."
         translated = adapter.translate_brief(brief, "/shared/dr_run.py")
