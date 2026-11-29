@@ -12,6 +12,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -189,8 +190,10 @@ def codex_binary() -> str | None:
 MAX_CONFIG_ARGUMENT_BYTES = 100_000
 
 
-def disabled_skill_config(run_dir: Path) -> str:
-    """Disable actual skill folders, including both symlink and canonical paths.
+def _skill_override(run_dir: Path) -> tuple[str, bool]:
+    """Return the skills.config override and whether it was dropped for size.
+
+    Disable actual skill folders, including both symlink and canonical paths.
 
     `skills.config=[]` clears overrides; it does not disable discovery. Codex
     documents per-folder enablement at:
@@ -224,11 +227,42 @@ def disabled_skill_config(run_dir: Path) -> str:
     override = "skills.config=[" + entries + "]"
     if len(override.encode()) > MAX_CONFIG_ARGUMENT_BYTES:
         # Linux refuses any single exec argument over 128 KiB (MAX_ARG_STRLEN), so a host
-        # with thousands of skills could not start a worker at all. Host discovery stays off
-        # through `--enable skip_host_skill_discovery`, `--ignore-user-config` and
-        # `--disable skill_search`, which build_command always passes.
-        return "skills.config=[]"
-    return override
+        # with about a thousand skills could not start a worker with this list. Measured on
+        # Codex 0.172: dropping the list leaves every host skill visible, and neither
+        # `skip_host_skill_discovery` nor a list of directories alone hides them. The caller
+        # then gives the worker a private home (see isolated_worker_env).
+        return "skills.config=[]", bool(paths)
+    return override, False
+
+
+def disabled_skill_config(run_dir: Path) -> str:
+    return _skill_override(run_dir)[0]
+
+
+def isolated_worker_env(run_dir: Path) -> tuple[dict | None, Path | None]:
+    """A private HOME and CODEX_HOME for a worker whose skill list did not fit in one argument.
+
+    The worker keeps the user's Codex sign-in (a link to auth.json) and sees only the skills
+    Codex ships with. Paths the research tools read from HOME are pinned to the real ones.
+    Returns (None, None) when the full per-skill list was sent. Set DR_HOST_SKILLS=allow to
+    run workers with the host's skills visible.
+    """
+    if os.environ.get("DR_HOST_SKILLS") == "allow" or not _skill_override(run_dir)[1]:
+        return None, None
+    real_home = Path.home()
+    codex_home = Path(os.environ.get("CODEX_HOME", str(real_home / ".codex"))).expanduser()
+    base = Path(os.environ.get("XDG_CACHE_HOME", str(real_home / ".cache"))) / "codex-dr-worker"
+    base.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix="w-", dir=base))
+    (root / "home").mkdir()
+    (root / "codex").mkdir()
+    if (codex_home / "auth.json").is_file():
+        (root / "codex" / "auth.json").symlink_to(codex_home / "auth.json")
+    env = {**os.environ, "HOME": str(root / "home"), "CODEX_HOME": str(root / "codex")}
+    env.setdefault("HUB_DIR", str(real_home / ".global-ai-hub"))
+    env.setdefault("DR_TELEMETRY", str(real_home / ".claude/skill-consolidation/research-telemetry.jsonl"))
+    env.setdefault("PYTHONUSERBASE", str(real_home / ".local"))
+    return env, root
 
 
 def build_command(binary: str, model: str, effort: str, run_dir: Path, research_dir: Path, output: Path, tool_free: bool = False) -> list[str]:
@@ -346,9 +380,15 @@ def run_worker(command, brief: str, run_dir: Path, timeout: int):
     with _WORKERS_LOCK:
         if _WORKERS_CANCELLED:
             raise OSError("research phase was cancelled")
-    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, cwd=run_dir, text=True,
-                               start_new_session=True)
+    env, private_home = isolated_worker_env(run_dir)
+    try:
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, cwd=run_dir, text=True,
+                                   start_new_session=True, env=env)
+    except BaseException:
+        if private_home:
+            shutil.rmtree(private_home, ignore_errors=True)
+        raise
     with _WORKERS_LOCK:
         _WORKERS.add(process)
         cancelled = _WORKERS_CANCELLED
@@ -368,6 +408,8 @@ def run_worker(command, brief: str, run_dir: Path, timeout: int):
     finally:
         with _WORKERS_LOCK:
             _WORKERS.discard(process)
+        if private_home:
+            shutil.rmtree(private_home, ignore_errors=True)
 
 
 def _run_agent_once(shared, manifest: dict, name: str, brief: str, model: str, effort: str,
