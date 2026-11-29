@@ -33,7 +33,9 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from .artifact_search import UNIT_SCHEMA, ArtifactSearch
 from .models import CHUNK_BYTES, MANAGED_BY, Conflict, digest
@@ -71,6 +73,9 @@ FILE_ROWS = ("artifacts", "artifact_heads")
 LEASE_ROWS = ("run_leases", "leases")
 BODY_PAGE = 8
 ATTEMPTS = 4
+MAX_WORKERS = 16
+# How many files are handed out at a time. A file is at most 8 MB, so this bounds memory.
+FILE_BATCH = 64
 # The command line sets this to report how far a long run is. It is given counts only.
 PROGRESS = None
 
@@ -149,7 +154,7 @@ class _Journal:
     """Append-only private file of each original text and where it was."""
 
     def __init__(self, path):
-        self.path, self.stream = path, None
+        self.path, self.stream, self.lock = path, None, threading.Lock()
         if path is not None:
             if not isinstance(path, str) or not path or "\x00" in path:
                 raise ValueError("journal_file must be a file path")
@@ -161,11 +166,13 @@ class _Journal:
     def write(self, collection, identity, found):
         if self.stream is None:
             return
-        for entry in found:
-            self.stream.write(json.dumps({"collection": collection, "id": identity, **entry},
-                                         ensure_ascii=False) + "\n")
-        self.stream.flush()
-        os.fsync(self.stream.fileno())
+        lines = "".join(json.dumps({"collection": collection, "id": identity, **entry},
+                                   ensure_ascii=False) + "\n" for entry in found)
+        # Files are masked by several workers; each file's lines stay together.
+        with self.lock:
+            self.stream.write(lines)
+            self.stream.flush()
+            os.fsync(self.stream.fileno())
 
     def close(self):
         if self.stream is not None:
@@ -253,19 +260,21 @@ def _unit_swaps(store, search, manifest, text, session=None):
     return swaps
 
 
-def _file(store, runs, search, manifest, matcher, apply, journal, state):
-    """Mask one file body, the parts of it that changed and the search units made from them."""
+def _file(store, runs, search, manifest, matcher, apply, journal):
+    """Mask one file body, the parts of it that changed and the search units made from them.
+
+    Returns what was done as counts, or nothing for a file that needs no change.
+    """
     aid = manifest["_id"]
     try:
         manifest, body = runs._artifact_text(aid)
     except (Conflict, KeyError):
-        state["unreadable_files"] += 1
-        return
+        return {"unreadable_files": 1}
     masked, found = _swap(body, matcher)
     # A file that was indexed while an earlier pass masked it can still have units of its old
     # text. They are looked for in every file that was masked before.
     if not found and "redaction" not in manifest:
-        return
+        return None
     raw = masked.encode("utf-8")
     if len(raw) != manifest["byte_count"] or len(masked) != len(body):
         raise ValueError("A mask changed the length of a file")
@@ -279,21 +288,17 @@ def _file(store, runs, search, manifest, matcher, apply, journal, state):
                           "byte_count": len(piece), "sha256": digest(piece)}
     swaps = _unit_swaps(store, search, manifest, masked)
     if not found and not swaps:
-        return
+        return None
     if apply:
         swaps = _write_file(store, runs, search, manifest, masked, raw, parts, fresh, found,
                             journal)
-    # Counted once the file is written, so that a repeated attempt is not counted twice.
-    state["units"] += len(swaps)
-    state["unit_characters"] += sum(unit["char_count"] for _, unit in swaps if unit)
-    state["runs"].add(manifest["run_id"])
-    if not found:
-        return
-    state["files"] += 1
-    state["places"] += len(found)
-    state["parts"] += len(fresh)
-    state["bytes"] += sum(row["byte_count"] for row in fresh.values())
-    state["trusted"] += manifest.get("trusted_provenance") is not False
+    done = {"units": len(swaps), "run": manifest["run_id"],
+            "unit_characters": sum(unit["char_count"] for _, unit in swaps if unit)}
+    if found:
+        done.update(files=1, places=len(found), parts=len(fresh),
+                    bytes=sum(row["byte_count"] for row in fresh.values()),
+                    trusted=int(manifest.get("trusted_provenance") is not False))
+    return done
 
 
 def _write_file(store, runs, search, manifest, masked, raw, parts, fresh, found, journal):
@@ -338,20 +343,48 @@ def _write_file(store, runs, search, manifest, masked, raw, parts, fresh, found,
     return store._tx(swap)
 
 
-def _files(store, matcher, apply, journal, skip, state):
+def _files(store, matcher, apply, journal, skip, state, workers):
+    """Mask every file, several at a time: most of the time goes to waiting for the database."""
     runs = ResearchRunStore(store)
     search = ArtifactSearch(runs)
-    read = 0
-    for manifest in _scan(runs.artifacts, store._owned(), {"_id": 1, "run_id": 1}):
-        if manifest.get("run_id") in skip:
-            continue
+
+    def one(manifest):
         try:
-            _retry(lambda: _file(store, runs, search, manifest, matcher, apply, journal, state))
+            return _retry(lambda: _file(store, runs, search, manifest, matcher, apply, journal))
         except Conflict:
-            state["changed_meanwhile"] += 1
-        read += 1
-        if read % 100 == 0:
-            _note(f"redact-rows: {read} files read, {state['files']} hold a phrase")
+            return {"changed_meanwhile": 1}
+
+    def count(done):
+        for key, value in (done or {}).items():
+            if key == "run":
+                state["runs"].add(value)
+            else:
+                state[key] += value
+
+    read, batch = 0, []
+
+    def flush(pool):
+        nonlocal read
+        # The counts are added here, on one thread, in the order the files were read.
+        for done in (pool.map(one, batch) if pool else map(one, batch)):
+            count(done)
+            read += 1
+            if read % 100 == 0:
+                _note(f"redact-rows: {read} files read, {state['files']} hold a phrase")
+        batch.clear()
+
+    pool = ThreadPoolExecutor(max_workers=workers) if workers > 1 else None
+    try:
+        for manifest in _scan(runs.artifacts, store._owned(), {"_id": 1, "run_id": 1}):
+            if manifest.get("run_id") in skip:
+                continue
+            batch.append(manifest)
+            if len(batch) >= FILE_BATCH:
+                flush(pool)
+        flush(pool)
+    finally:
+        if pool:
+            pool.shutdown(wait=True, cancel_futures=True)
     state["files_read"] = read
     if state["files"]:
         state["masked"]["files"] = state["files"]
@@ -381,7 +414,7 @@ def _left(store, matcher, state):
             left[label] = count
 
 
-def redact_rows(store, terms, apply=False, include_held=False, journal_file=None,
+def redact_rows(store, terms, apply=False, include_held=False, journal_file=None, workers=1,
                 actor="local-admin"):
     """Mask every private phrase inside research runs in place, or report what would change."""
     matcher = compile_terms(terms)
@@ -389,6 +422,8 @@ def redact_rows(store, terms, apply=False, include_held=False, journal_file=None
         raise ValueError("Redaction switches must be true or false")
     if any(matcher.search(matcher.sub(_mask, " ".join(str(term).split()))) for term in terms):
         raise ValueError("A private phrase cannot be written with the mask letter alone")
+    if type(workers) is not int or not 1 <= workers <= MAX_WORKERS:
+        raise ValueError("workers must be 1..16")
     if apply and not journal_file:
         raise ValueError("Masking needs journal_file, a private file for the original text")
     skip = set() if include_held else _held_runs(store)
@@ -398,7 +433,7 @@ def redact_rows(store, terms, apply=False, include_held=False, journal_file=None
     journal = _Journal(journal_file if apply else None)
     try:
         _rows(store, matcher, apply, journal, skip, state)
-        _files(store, matcher, apply, journal, skip, state)
+        _files(store, matcher, apply, journal, skip, state, workers)
     finally:
         journal.close()
     _left(store, matcher, state)

@@ -353,3 +353,25 @@ def test_units_indexed_from_the_old_text_meanwhile_go_on_the_next_pass(runs, tmp
     assert "acme" not in everything(runs)
     assert runs.store.redact_rows(PHRASES, apply=True,
                                   journal_file=journal(tmp_path))["masked"] == {}
+
+
+def test_several_workers_mask_the_same_as_one(runs, tmp_path):
+    made = [run(runs, subject=f"Topic {number}", name=f"notes-{number}.md", index=number % 2 == 0,
+                body=f"File {number}.\n" + BODY + f"\nEnd of {number}, says Acme Corp.")
+            for number in range(12)]
+    plan = runs.store.redact_rows(PHRASES)
+    report = runs.store.redact_rows(PHRASES, apply=True, workers=4,
+                                    journal_file=journal(tmp_path))
+    assert report["masked"] == plan["masked"] and report["places"] == plan["places"]
+    assert report["masked"]["files"] == 12 and report["masked"]["search_units"] == 6
+    assert report["files"]["read"] == 12 and report["skipped"]["changed_meanwhile"] == 0
+    for number, (_, aid, _) in enumerate(made):
+        assert runs.artifact_get(aid)["text"] == (
+            f"File {number}.\n" + MASKED + f"\nEnd of {number}, says xxxx xxxx.")
+    assert "acme" not in everything(runs)
+    # Each file's journal lines stay whole, whichever worker wrote them.
+    entries = [json.loads(line) for line in open(journal(tmp_path), encoding="utf-8")]
+    assert sum(1 for entry in entries if entry["collection"] == "artifacts") == 36
+    for workers in (0, 17, "4", True):
+        with pytest.raises(ValueError, match="workers"):
+            runs.store.redact_rows(PHRASES, workers=workers)

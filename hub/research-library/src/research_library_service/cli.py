@@ -86,6 +86,8 @@ def parser():
                              "required with --apply")
     redact.add_argument("--include-held", action="store_true",
                         help="Also mask a run that an owner holds a live lease on")
+    redact.add_argument("--workers", type=int, default=8,
+                        help="How many files are read and masked at a time, 1..16")
     place = commands.add_parser(
         "place-parents",
         help="Record the parent links an import suggested; owner-local, a dry run unless --apply")
@@ -213,7 +215,7 @@ def main(argv=None, *, service=None, input_stream=None) -> int:
             redact_rows.PROGRESS = lambda note: print(note, file=sys.stderr, flush=True)
             operation, arguments = "redact_rows", {
                 "terms": phrases, "apply": args.apply, "include_held": args.include_held,
-                "journal_file": args.journal_file}
+                "journal_file": args.journal_file, "workers": args.workers}
         elif args.command == "provision":
             operation, arguments = "provision", {"wait_seconds": args.wait}
         elif args.command == "search":
