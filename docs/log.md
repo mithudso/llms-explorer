@@ -28,3 +28,8 @@ Append-only. Newest entries at the bottom.
 - Refreshed actual package setup/test commands, component navigation and curated index paths.
 - Added CI path validation and native provenance/library regression suites.
 - Bootstrap and code-review reports record their audited scope and remaining coverage.
+
+## [2026-11-28] update | masking private phrases inside research runs
+
+- Added [[research-library-private-phrases]]: which of `find-terms`, `purge-concepts`, `purge-rows` and the new `redact-rows` to use, what a redaction keeps, and its traps.
+- Research library 0.2.9: `redact-rows` masks a phrase in place at the same length; a masked file records the hash of its stored body under `redaction`.
