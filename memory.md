@@ -981,3 +981,7 @@ Publish 17 structured facts and 4 complete auxiliary assertions after independen
 ## MongoDB Bulk-write partial completion and ordering publication v1.0.0
 
 Publish 23 structured facts and 2 complete auxiliary assertions after independent whole-question acceptance. Preserve their exact identities, ordered citations, evidence, verdicts, temporal applicability and original research dates. All other scopes, holds, queues and paused services remain intact. Paired source/default and live/API acceptance have separate receipts.
+
+## Fact store architecture strategies v1.0.0
+
+Add 12 researched concepts under a new parent node, "Fact store architecture strategies" (under "Research & Knowledge Tooling"): near-duplicate and semantic deduplication, canonical claim identity and entity resolution, contradiction handling and belief revision, atomic claim extraction, event sourcing and rebuildable projections, bitemporal indexing in MongoDB, deletion and erasure in append-only stores, versioned datasets, content-addressed storage, RDF-star statement provenance, agent memory storage systems and verifiable evidence receipts. Each cleared the claim gate with no dissent. One concept above the threshold (scholarly knowledge graphs, CVS 3.50) stayed unresearched under the 12-concept cap. Skill optimizer loops and the family rollup are still owed.
