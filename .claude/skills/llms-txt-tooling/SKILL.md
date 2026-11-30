@@ -1,6 +1,6 @@
 ---
 name: llms-txt-tooling
-version: "1.3.5"
+version: "1.3.6"
 updated: "2026-11-30"
 description: >-
   llms.txt & LLM-context tooling hub: turning source material into structured llms.txt-family output or installable skills. TRIGGER: crawl a whole repo into an LLM-digestible dossier; crawl a website/docset into llms.txt; distill ONE document/webpage into atomic knowledge units (online or offline/ token-lean variant); abstract ONE concept out of a docset into a concept pack; audit/rewrite an existing llms.txt/llms-full.txt/llms-small.txt/llms-facts.txt family; turn agent memory (MEMORY.md + memory/*.md, a .remember/ pyramid) into llms.txt; turn disorganized notes into llms.txt; turn a pile of /dr or deep-research report dumps into llms.txt; convert a reference-dump SKILL.md into llms.txt; compile a whole installed skill tree into a routing-table catalog; exhaustively cover a subject end-to-end (concept-family map + saturating research + compiled llms-family...
@@ -8,8 +8,8 @@ origin: local
 model: claude-sonnet-5
 effort: medium
 metadata:
-  version: "1.3.5"
-  delta: "Reconcile the site and maintained skill package for public distribution."
+  version: "1.3.6"
+  delta: "Match HTML tags case-insensitively before text extraction."
 ---
 
 # llms-txt-tooling

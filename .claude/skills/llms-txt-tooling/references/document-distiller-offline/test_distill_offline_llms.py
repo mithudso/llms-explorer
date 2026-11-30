@@ -26,6 +26,11 @@ def data(n_facts=3, url=False):
 
 
 class T(unittest.TestCase):
+    def test_html_detection_and_text_extraction_are_case_insensitive(self):
+        source = "<DIV><P>Visible sentence.</P><SCRIPT>hidden text</SCRIPT></DIV>"
+        self.assertTrue(d._looks_like_html(source))
+        self.assertEqual(d._html_to_text(source), "Visible sentence.")
+
     def test_sections_and_sitemap(self):
         txt = d.render_llms_txt(data(url=True), related=[__file__], skills_root=Path("/nonexistent"))
         for h in ("## Facts", "## Sitemap", "## Resources", "Mode: single-file"):

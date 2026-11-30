@@ -14,7 +14,7 @@ whenToUse:
   - "add delegation evals for this agent"
   - "run ado --meta on this agent"
   - "audit this agent but don't change anything (ado --read-only)"
-version: "1.1.2"
+version: "1.1.3"
 category: meta
 updated: "2026-11-30"
 model: claude-opus-5-5
@@ -50,8 +50,8 @@ related_skills:
   - claude-code-skills
   - ai-agents-orchestration
 metadata:
-  version: "1.1.2"
-  delta: "Reconcile the site and maintained skill package for public distribution."
+  version: "1.1.3"
+  delta: "Keep prompt probe identifiers out of diagnostic data."
   changelog_ref: references/CHANGELOG.md
 ---
 # Agent Deep Optimizer

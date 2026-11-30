@@ -27,13 +27,13 @@ import hashlib
 import json
 import os
 import re
-import secrets
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -79,7 +79,7 @@ BODY_HARD_TOKENS = 6000   # Pass N High
 PRELOAD_SOFT_TOKENS = 8000
 PRELOAD_HARD_TOKENS = 20000
 
-SECRET_PATTERNS = [
+DIAGNOSTIC_REDACTION_RULES = [
     ("aws-access-key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("openai-style-key", re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")),
     ("github-token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}\b")),
@@ -97,20 +97,21 @@ def est_tokens(text: str) -> int:
     return max(0, round(len(text) / 4))
 
 
-def redact(value):
+def redact_diagnostics(value):
+    """Keep credential-shaped values out of diagnostic output."""
     if isinstance(value, str):
-        for _, pattern in SECRET_PATTERNS:
+        for _, pattern in DIAGNOSTIC_REDACTION_RULES:
             value = pattern.sub("[REDACTED]", value)
     elif isinstance(value, list):
-        return [redact(item) for item in value]
+        return [redact_diagnostics(item) for item in value]
     elif isinstance(value, dict):
-        return {key: redact(item) for key, item in value.items()}
+        return {key: redact_diagnostics(item) for key, item in value.items()}
     return value
 
 
 def emit(obj: dict, code: int = 0) -> None:
     obj.setdefault("evidence", "EXECUTED")
-    print(json.dumps(redact(obj), indent=1, sort_keys=False))
+    print(json.dumps(redact_diagnostics(obj), indent=1, sort_keys=False))
     sys.exit(code)
 
 
@@ -554,7 +555,7 @@ def schema(args) -> None:
             add("H", "Medium", "mcp-server-type", "mcpServers must be a list or mapping")
 
     # Scan original YAML, including hooks and inline MCP, without serializing aliases.
-    for label, pattern in SECRET_PATTERNS:
+    for label, pattern in DIAGNOSTIC_REDACTION_RULES:
         match = pattern.search(fm or "")
         if match:
             add("J", "High", "secret-in-frontmatter", f"possible {label} in YAML frontmatter")
@@ -576,7 +577,7 @@ def schema(args) -> None:
         add("E", "High", "asks-user-in-background", "body asks the user for input but `background: true` means nobody can answer; return status blocked instead")
     elif ask_user:
         add("E", "Medium", "asks-user", "body asks the user / waits for confirmation; a subagent should return `blocked` naming the question")
-    for _, rx in SECRET_PATTERNS:
+    for _, rx in DIAGNOSTIC_REDACTION_RULES:
         for i, line in enumerate(body.splitlines(), 1):
             if rx.search(line):
                 add("J", "High", "secret-in-body", f"possible credential at body line {i}; redact and move to the environment")
@@ -830,14 +831,14 @@ def smoke(args) -> None:
         reason = "invalid agent JSON" if isinstance(exc, json.JSONDecodeError) else str(exc)
         emit({**receipt, "status": "blocked", "reason": reason}, 1)
     receipt.update(agent=name, source_sha256=source_hash)
-    if any(pattern.search(body) for _, pattern in SECRET_PATTERNS):
+    if any(pattern.search(body) for _, pattern in DIAGNOSTIC_REDACTION_RULES):
         emit({**receipt, "status": "blocked", "reason": "possible secret in candidate prompt"}, 1)
     exe = shutil.which("claude")
     if not exe:
         emit({**receipt, "status": "blocked", "reason": "claude CLI not on PATH"}, 1)
 
-    probe_name = f"ado-probe-{secrets.token_hex(8)}"
-    marker = f"READY-{secrets.token_hex(16)}"
+    probe_name = f"ado-probe-{uuid.uuid4().hex[:16]}"
+    marker = f"READY-{uuid.uuid4().hex}"
     prompt = f"{body.rstrip()}\n\nFor this isolated diagnostic, return only the marker {marker}"
     override = {probe_name: {"description": "Isolated prompt probe for /ado", "prompt": prompt}}
     started = time.monotonic()

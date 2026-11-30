@@ -580,7 +580,10 @@ class _TextExtractor(HTMLParser):
         return raw.strip()
 
 
-_HTML_TAG_RE = re.compile(r"</?(?:div|p|span|a|body|head|table|tr|td|ul|li|script|style|img|br|h[1-6])\b[^>]*>")
+_HTML_TAG_RE = re.compile(
+    r"</?(?:div|p|span|a|body|head|table|tr|td|ul|li|script|style|img|br|h[1-6])\b[^>]*>",
+    re.IGNORECASE,
+)
 
 
 def _looks_like_html(text: str, path: str | None = None) -> bool:
