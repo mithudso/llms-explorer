@@ -45,7 +45,7 @@ class SweepFailures(unittest.TestCase):
         self.assertEqual(code, 0)
         row = self.rows()["a.sql"]
         self.assertEqual(row["status"], "pending")
-        self.assertEqual(row["failures"][-1]["note"], "permission denied")
+        self.assertEqual(row["last_failure"]["note"], "permission denied")
 
     def test_mql_override_invalidates_old_ambiguous_json_skip(self):
         self.call("plan")

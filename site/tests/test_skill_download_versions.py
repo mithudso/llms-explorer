@@ -70,6 +70,6 @@ def test_agent_optimizer_redacts_recognized_credentials():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     synthetic = "sk-" + "A" * 24
-    output = module.redact_diagnostics({"nested": [f"token={synthetic}"]})
+    output = module.redact({"nested": [f"token={synthetic}"]})
     assert synthetic not in str(output)
     assert "[REDACTED]" in str(output)

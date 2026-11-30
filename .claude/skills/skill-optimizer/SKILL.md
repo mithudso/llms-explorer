@@ -23,9 +23,9 @@ whenToUse:
   - "add appropriate evals to a skill missing them"
   - "make every copy of this skill identical to the one Claude loads"
   - "add the look-for-llms-files-first section to this skill"
-version: 2.25.0
+version: "2.25.1"
 category: meta
-updated: "2026-11-11"
+updated: "2026-11-30"
 model: claude-opus-5-5
 effort: xhigh
 triggers:
@@ -64,7 +64,7 @@ keywords:
   - anti-AI-isms
   - progressive disclosure
 related_skills:
-  - deep-eval-optimizer
+  - misc-catch-all
   - prompt-deep-optimizer
   - prompt-helper-optimizer
   - writing-expert
@@ -73,13 +73,19 @@ related_skills:
   - skill-refresher
   - agent-deep-optimizer
 metadata:
+  version: "2.25.1"
+  delta: "Reconcile the site and maintained skill package for public distribution."
   changelog_ref: references/CHANGELOG.md
 ---
 # Skill Optimizer
 
 Audit a skill against a stated quality bar. Read `SKILL.md` (or legacy `context.md` + `manifest.yaml`), then run the 16 analytical passes A–P in `references/passes.md`. Collect findings before rewriting. The convergence loop defaults to three iterations; the shared contract governs any extension, with `--max-iter` as a hard ceiling. Fix Medium+ findings, add missing evals and report both trigger and behavior results. Recommend runtime-compatible model and effort metadata, verify the candidate, and check peer routing. Discover copies and synchronize only authorized, owned destinations under Step 6.7. Rebuild the registry only when its gates and the session's service permissions allow it. Read-only runs report proposals and write nothing.
 
-**Registry model.** The hub registry is **derived, not authored**: `~/.global-ai-hub` indexes `~/.claude/skills/*/SKILL.md` (plus its own `skills/` and the plugin cache) into `registry.db` via `semantic_ops.router build`. There is no create/update API call — you write the file, then rebuild the index. Every registry read is `hub_route` (or its CLI form); Step 7 is a rebuild, not a push.
+**SKaaS package target.** Resolve the requested name and repository, then pin the current release before reading the guide and companion files. Work on the complete pinned bundle in an isolated directory. For this target, Step 1 uses the release as the source and Steps 6.7–7 use scoped publication and pinned read-back. Preserve curated host variants and other repositories. An index rebuild does not publish a release. Recheck the channel before publishing, reconcile a moved head, then verify the published resource hashes before reporting storage. Use the local-tree procedure below for an explicitly local target.
+
+**Local registry model.** The hub registry is **derived, not authored**: `~/.global-ai-hub` indexes `~/.claude/skills/*/SKILL.md` (plus its own `skills/` and the plugin cache) into `registry.db` via `semantic_ops.router build`. There is no create/update API call — you write the file, then rebuild the index. Every registry read is `hub_route` (or its CLI form); Step 7 is a rebuild, not a push.
+
+Resolve the shared contracts and helpers from this package. If a required resource is unavailable, record the evidence gap and withhold the corresponding verdict.
 
 ## Look for llms files first
 
@@ -241,7 +247,7 @@ After Step 5's writes:
 3. Confirm 0 High findings remain. High findings remain? Loop back to Step 3 (counts against `--max-iter`).
 4. Compute SHA-256 for the target write set. Every file actually modified must differ from its baseline; every untouched file must match it. A clean run with no changes is valid. New files must exist and parse.
 5. Claude Code skill? Confirm frontmatter still parses under a strict YAML parser: js-yaml when `node -e "require('js-yaml')"` succeeds, else PyYAML `yaml.safe_load` (both reject an unquoted `X:` inside a single-line scalar; record which ran). Same check on every wrapper edited. Parse failure? Fix via item-3 loop-back first. The usual cause is an unquoted `: ` inside a value: quote the scalar or reword it to drop the colon. Then re-scan every touched key, especially the `TRIGGER:`/`SKIP:` clauses in `description`, and hold Step 7 until the frontmatter parses; auto-restore from Step 2 snapshot only if frontmatter still fails to parse once loop budget exhausted, report restore as run outcome — never silently.
-6. Every peer file Pass O edited: re-read it; confirm frontmatter still parses under the item-5 strict YAML parser (Pass M's Glean requirement); confirm `description` still ≤ 1000 chars — seed pushed it over? apply Pass M's relocation fallback on peer instead; confirm only additive deferral line + version/`updated` bump added (purpose/description lead clause unchanged); confirm seeded edge didn't introduce mutual-hard-SKIP cycle.
+6. Every peer file Pass O edited: re-read it; confirm frontmatter still parses under the item-5 strict YAML parser (Pass M's legacy export format requirement); confirm `description` still ≤ 1000 chars — seed pushed it over? apply Pass M's relocation fallback on peer instead; confirm only additive deferral line + version/`updated` bump added (purpose/description lead clause unchanged); confirm seeded edge didn't introduce mutual-hard-SKIP cycle.
 
 ### Step 6.3 — Eval gate (every run)
 
@@ -295,14 +301,14 @@ Gated champion–challenger promotion around Pass H (on by default when eval cor
 
 Skill passes quality bar when:
 
-- All analytical passes return 0 High findings on final iteration
-- Pass H trigger eval hits ≥ 9/10 on positives, ≤ 1/10 on negatives, measured via the skill-creator harness on final iteration when available, predicted otherwise (report labels which)
+- All analytical passes leave zero unresolved Critical, High or Medium findings on the audited final revision
+- Pass H trigger eval hits ≥ 9/10 on positives, ≤ 1/10 on negatives, measured via the skill-creator harness on the final iteration. Label predictions or lexical routing checks separately. If measured trigger evidence is unavailable, report limited evidence and withhold a clean verdict
 - Empirical promotion eligible and enabled? The gate (`references/empirical-mode.md`) approved final state: held-out non-regression plus must-pass invariants. An ineligible 20-query corpus or explicit promotion opt-out requires an exploratory/opt-out label, not a promotion verdict
 - Pass I returns no unresolved collisions
 - Pass J.1 reports the always-loaded surface clean: `description` ≤ 1000 chars, no changelog or other non-executing bulk in frontmatter. Pass J.2 reports the body within the ~6k-token soft budget, or over it with a recorded justification (load-bearing content), or extracted; ~10k tokens = hard ceiling regardless
 - Pass K returns 0 banned terms outside code blocks
 - Pass L returns 0 whitespace/character-hygiene defects (no trailing whitespace, no multiple blank lines, no tabs in body, no non-printing characters, LF line endings)
-- Pass M confirms description leads w/ what skill does, carries both `TRIGGER:` and `SKIP:` clause, ≤ 1000 chars (Glean hard cap)
+- Pass M confirms description leads w/ what skill does, carries both `TRIGGER:` and `SKIP:` clause, ≤ 1000 chars (legacy export format hard cap)
 - Pass N confirms every `whenToUse` entry concrete phrasing, every `SKIP:` exclusion names real peer skill
 - Pass G's wrapper-drift check passes for every `~/.claude/commands/` wrapper that invokes the target: description, flags, `model`/`effort`, and any step summary agree with the skill
 - Pass O confirms routing mesh seeded: required downward, upward, lifecycle-handoff deferral edges exist, every seeded peer edit additive-only + re-synced, no mutual-hard-SKIP cycle introduced

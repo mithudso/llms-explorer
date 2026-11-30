@@ -1,7 +1,7 @@
 ---
 name: braindump
-version: "1.2.1"
-updated: "2026-11-11"
+version: "1.2.2"
+updated: "2026-11-30"
 owner: mitch
 description: >-
   Capture raw thoughts verbatim, classify source-cited items into private categorical llms files, and add actions to the personal to-do list.
@@ -20,7 +20,9 @@ model: claude-sonnet-5-5
 effort: medium
 category: custom
 metadata:
+  version: "1.2.2"
   changelog_ref: references/CHANGELOG.md
+delta: "Reconcile the site and maintained skill package for public distribution."
 ---
 
 # Braindump
@@ -59,7 +61,7 @@ Store: `$HOME/dev/personal/Areas/braindump/` (local Obsidian vault, not in git; 
 
 - Treat the dump as the user's private data: never publish, post, or commit it anywhere. The store is outside git on purpose.
 - Never edit files in `raw/`. Corrections go in as new rows.
-- Customer names from TAM work may appear; keep them in the local store only and never quote them into logs, PRs, or shared docs.
+- Customer names from day-job work may appear; keep them in the local store only and never quote them into logs, PRs, or shared docs.
 - If the user says a row is misclassified, append a corrected row and tell them to delete the old line by hand, or delete it yourself if asked.
 
 ## Index format (v3)

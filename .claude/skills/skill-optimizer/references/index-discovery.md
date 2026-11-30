@@ -9,7 +9,7 @@ Run all three groups. Use the MCP tools when the `global_ai_hub` server is conne
 | List | Semantic | Keyword |
 |---|---|---|
 | Colliders and related skills | `hub_route("<description first sentence>", kinds="skill", top=10)` and `hub_search_codebase("<top trigger phrases>", n_results=25)` | `hub_search_keyword("<trigger phrase>", mode="phrase")` for each of the top 5 triggers |
-| Referrers | `hub_search_codebase("<name> skill", n_results=25)` | `hub_search_keyword("<name>", n_results=50, mode="all")`; for memory-central rows, `hub_search_keyword("<name>", prefix="~/.llms", n_results=5)` |
+| Referrers | `hub_search_codebase("<name> skill", n_results=25)` | `hub_search_keyword("<name>", n_results=50, mode="all")` |
 | Copies | `hub_search_codebase("<name> SKILL.md", n_results=25)` | the referrer `"<name>"` hits, plus `find` by directory name and by SHA-256 (see `references/location-sync.md`) |
 
 The index covers every root in `~/.global-ai-hub/watch_dirs.txt`, so hits include backups, alias paths (such as a `$HOME` symlink to `$HOME`) and other boxes' paths. Dedupe hits by `realpath` and drop `*/backups/*`. A path missing on this box stays `lead only`.
@@ -26,7 +26,6 @@ PYTHONPATH=scripts .venv/bin/python -m semantic_ops.router route "<description f
 python3 scripts/search.py "<query>" --top 25                                              # hub_search_codebase
 python3 scripts/keyword_index.py query "<trigger phrase>" --mode phrase --top 10 --json   # colliders
 python3 scripts/keyword_index.py query "<name>" --top 50 --mode all --json                # referrers, copies
-python3 scripts/keyword_index.py query "<name>" --prefix ~/.llms --top 5 --mode any --json  # memory-central
 ```
 
 If a query fails through both its MCP tool and its script, or its script was skipped, search the files directly, with one `-e` per name or trigger phrase. Plain `grep -r` skips symlinked skills, and the Claude Code `grep` wrapper (ugrep with `--ignore-files`) also skips gitignored ones.

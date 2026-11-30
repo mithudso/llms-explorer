@@ -35,8 +35,9 @@ class EffectiveGrant(unittest.TestCase):
 
     def test_wildcard_disallow_removes_write_tools(self):
         code, report = self.schema('tools: Read, Write, Edit\ndisallowedTools: "*"')
-        self.assertEqual(code, 0)
+        self.assertNotEqual(code, 0)
         self.assertEqual(report["effective_write_tools"], [])
+        self.assertTrue(any(r["check"] == "tools-all-denied" for r in report["findings"]))
 
     def test_missing_strict_parser_never_certifies_even_simple_input(self):
         with patch.object(A, "yaml", None):

@@ -27,12 +27,12 @@ final report. Emit the sections in this order.
      `Unfixed: N High / M Medium` field. The status **must** be `TRIAGE-PARTIAL` or
      `TRIAGE-CLEAN`, never `CLEAN` or `CONVERGED`, per the contract's § Triage modes.
 10. **Snapshot & rollback**: the literal restore command, for example
-    `cp ~/.claude/skill-consolidation/backups/<target>-<ts>/<filename> <path>`, plus one
+    `cp <run-dir>/backups/<target>-<ts>/<filename> <path>`, plus one
     `rm <path>` per file the run created (C3 counterexample tests, T1 tests, feature files).
 11. **Index line**: `index: refreshed | stale (<reason>) | n/a (outside corpus roots) | skipped (--no-sync)`
     per the contract's § Semantic-index integration. Only a target under the index corpus roots
     (`~/.claude/skills`, `~/.claude/skill-consolidation`, mdb-context-hub docs) needs the refresh.
-12. **Memory-central line**: `memory-central: <n> lessons · <m> conventions consulted · <k> regression checks fired | none for <slug>`
+12. **Prior-knowledge line**: `prior knowledge: <n> lessons · <m> conventions consulted · <k> regression checks fired | none for <slug>`
     (from SKILL.md § 0.3b), plus `lessons written: <path>` when the run recorded new ones.
 
 Full end-to-end run on a single JS/TS file: `references/worked-example.md`.

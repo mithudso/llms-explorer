@@ -47,12 +47,118 @@ class Folder(unittest.TestCase):
         self.assertEqual(len(rows), len(FILES))
         want = {"a.py": "code-deep-optimizer", "b.js": "code-deep-optimizer",
                 "e/SKILL.md": "skill-optimizer", "d.sql": "deep-query-optimizer",
-                "notes.md": "document-critique", "f.svg": "design-deep-optimizer",
+                "notes.md": "ddo", "f.svg": "design-deep-optimizer",
                 "prompts/p.md": "prompt-deep-optimizer", "agents/z.md": "agent-deep-optimizer",
                 "llms.txt": "llms-deep-optimizer", "page.html": "ui-deep-optimizer"}
         for rel, member in want.items():
             self.assertEqual(rows[rel]["member"], member, rel)
         self.assertEqual(rows["data.bin"]["status"], "skipped")
+
+    def test_replan_after_changing_a_completed_route(self):
+        self.assertEqual(run("plan", *self.args)[0], 0)
+        self.assertEqual(run("done", "page.html", "--status", "done", *self.args)[0], 0)
+        self.assertEqual(run("plan", "--map", ".html=code-deep-optimizer", *self.args)[0], 0)
+        row = self.rows()["page.html"]
+        self.assertEqual((row["status"], row["member"]), ("pending", "code-deep-optimizer"))
+
+    def cli(self, *args, cwd=None):
+        import sys
+        return subprocess.run([sys.executable, str(Path(S.__file__)), *args],
+                              cwd=cwd or self.root, capture_output=True, text=True)
+
+    def test_folder_followups_find_planned_ledger_from_subdirectory(self):
+        self.assertEqual(self.cli("plan", *self.args).returncode, 0)
+        child = self.root / "e"
+        pick = self.cli("next", "--n", "1", cwd=child)
+        self.assertEqual(pick.returncode, 0, pick.stderr)
+        path = json.loads(pick.stdout)["claimed"][0]["path"]
+        self.assertEqual(self.cli("done", path, "--status", "done", cwd=child).returncode, 0)
+        self.assertIn("done", self.cli("status", cwd=child).stdout)
+        self.assertEqual(self.cli("reset", cwd=child).returncode, 0)
+
+    def test_explicit_selector_when_folder_and_session_overlap(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        self.assertEqual(self.cli("plan", "--session").returncode, 0)
+        self.assertEqual(self.cli("plan", *self.args).returncode, 0)
+        self.assertNotEqual(self.cli("next", "--n", "1").returncode, 0)
+        self.assertEqual(self.cli("next", "--session", "--n", "1").returncode, 0)
+        self.assertTrue(all(row["status"] != "running" for row in self.rows().values()))
+
+    def test_prose_findings_route_replaces_a_completed_repair(self):
+        self.assertEqual(run("plan", *self.args)[0], 0)
+        row = self.rows()["notes.md"]
+        self.assertEqual((row["member"], row["alias"]), ("ddo", "/ddo"))
+        run("done", "notes.md", "--status", "done", *self.args)
+        self.assertEqual(run("plan", "--prose", "findings", *self.args)[0], 0)
+        row = self.rows()["notes.md"]
+        self.assertEqual((row["member"], row["alias"], row["status"]),
+                         ("document-critique", "document-critique", "pending"))
+        self.assertEqual(self.rows()["e/SKILL.md"]["member"], "skill-optimizer")
+        self.assertEqual(self.rows()["prompts/p.md"]["member"], "prompt-deep-optimizer")
+
+    def test_completion_uses_repaired_sha_and_later_edits_reopen(self):
+        run("plan", *self.args)
+        _, out, _ = run("next", "--n", "1", *self.args)
+        rel = json.loads(out)["claimed"][0]["path"]
+        target = self.root / rel
+        previous = S.blob_sha(target)
+        target.write_text("updated during verified repair")
+        result = S.blob_sha(target)
+        self.assertNotEqual(previous, result)
+        self.assertEqual(run("done", rel, "--status", "done", *self.args)[0], 0)
+        self.assertEqual(self.rows()[rel]["sha"], result)
+        self.assertEqual(run("plan", *self.args)[0], 0)
+        self.assertEqual(self.rows()[rel]["status"], "done")
+        target.write_text("later independent edit")
+        self.assertEqual(run("plan", *self.args)[0], 0)
+        self.assertEqual(self.rows()[rel]["status"], "pending")
+
+    def test_failed_rows_require_targeted_explicit_retry(self):
+        run("plan", *self.args)
+        run("done", "a.py", "--status", "failed", "--note", "blocked gate", *self.args)
+        run("done", "b.js", "--status", "failed", *self.args)
+        (self.root / "a.py").write_text("repair after failure")
+        self.assertEqual(run("plan", *self.args)[0], 0)
+        self.assertEqual(self.rows()["a.py"]["status"], "failed")
+        self.assertEqual(self.rows()["a.py"]["note"], "blocked gate")
+        self.assertEqual(run("retry", "a.py", *self.args)[0], 0)
+        self.assertEqual(self.rows()["a.py"]["status"], "pending")
+        self.assertEqual(self.rows()["a.py"]["sha"], S.blob_sha(self.root / "a.py"))
+        self.assertEqual(self.rows()["b.js"]["status"], "failed")
+
+    def test_reset_invalidates_old_claim_and_retains_new_receipt(self):
+        run("plan", *self.args)
+        def one():
+            return json.loads(run("next", "--n", "1", *self.args)[1])["claimed"][0]
+        first = one()
+        run("reset", *self.args)
+        run("plan", *self.args)
+        second = one()
+        self.assertEqual(first["path"], second["path"])
+        done = ["done", first["path"], "--status", "done", *self.args]
+        self.assertNotEqual(run(*done, "--claim", first["claim"])[0], 0)
+        self.assertNotEqual(run(*done)[0], 0)
+        reviewed = S.blob_sha(self.root / first["path"])
+        self.assertNotEqual(run(*done, "--claim", second["claim"], "--verified-sha", "wrong")[0], 0)
+        self.assertEqual(run(*done, "--claim", second["claim"], "--verified-sha", reviewed)[0], 0)
+
+    def test_failed_route_changes_preserve_the_original_failure_for_retry(self):
+        run("plan", *self.args)
+        run("done", "notes.md", "--status", "failed", "--note", "missing input", *self.args)
+        run("plan", "--prose", "findings", *self.args)
+        row = self.rows()["notes.md"]
+        self.assertEqual((row["status"], row["member"], row["failure_member"]),
+                         ("failed", "document-critique", "ddo"))
+        self.assertIn("missing input", run("status", *self.args)[1])
+        run("retry", "notes.md", *self.args)
+        run("plan", "--prose", "findings", *self.args)
+        self.assertEqual(self.rows()["notes.md"]["last_failure"]["member"], "ddo")
+
+    def test_unavailable_repaired_file_cannot_be_marked_done(self):
+        run("plan", *self.args)
+        (self.root / "a.py").unlink()
+        self.assertNotEqual(run("done", "a.py", "--status", "done", *self.args)[0], 0)
+        self.assertNotEqual(self.rows()["a.py"]["status"], "done")
 
     def test_interrupted_sweep_resumes_at_the_next_file(self):
         run("plan", *self.args)

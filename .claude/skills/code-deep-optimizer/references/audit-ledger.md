@@ -10,11 +10,7 @@ Every command below uses that verified absolute helper path. `--repo <R>` always
 the target repository; its default of the current directory must not select the optimizer
 repository by accident.
 
-## Why it exists
-
-A repo run that touches 35 of 224 files leaves 189 unreviewed, and the next run starts from
-scratch (observed: solmargintrader's whole-repo run; net-dns-monitor was optimized 3 times in 3
-weeks). The ledger makes coverage cumulative: file → content sha → passes run → date → findings.
+Resolve the helper from the installed or release-pinned skill; pass the target checkout separately with `--repo <R>`. In read-only/report mode `plan` can read an existing ledger, but `begin`, `record`, `pass`, `receipt` and `prune` write. Emit the receipt's pass states and file read ranges in the report instead. In write-enabled runs, record an assigned file as reviewed only after all its assigned line ranges have been read. A partial read must remain pending, even when its hash matches. Expose the missing ranges in the report.
 
 ## Where it lives
 

@@ -1,12 +1,12 @@
 # The subagent contract this skill audits against
 
-What the Claude Code harness does with a subagent definition. Every pass in `passes.md` cites a row here rather than restating it; `scripts/ado_tools.py schema` encodes the field table. Source: https://code.claude.com/docs/en/sub-agents (fetched 2026-10-15; re-verify on any harness upgrade, or every 90 days). Re-verify by re-reading that page, not from memory.
+What the Claude Code harness does with a subagent definition. Every pass in `passes.md` cites a row here rather than restating it; `scripts/ado_tools.py schema` encodes the field table. Source: https://code.claude.com/docs/en/sub-agents (checked 2026-11-18; re-verify on any harness upgrade, or every 90 days). Re-verify by re-reading that page, not from memory.
 
 ## What a definition is
 
 A markdown file: YAML frontmatter + a body. **The body is the subagent's entire system prompt.** The subagent receives that prompt, the delegation prompt the parent sends, and basic environment details (working directory). It does not receive the parent's conversation, the parent's tool results, or the Claude Code system prompt. The parent, and the user, see only the subagent's **final message**.
 
-Equivalent CLI form: `claude --agents '<json>'` (or a file), one object per agent with the same fields plus `prompt` in place of the body. `claude --agent <name>` runs an agent as the main session agent (used by this skill's smoke test).
+Equivalent CLI form: `claude --agents '<json>'` (or a file), one object per agent with the same fields plus `prompt` in place of the body. `claude --agent <name>` runs an agent as the main session agent (used for manual installed acceptance).
 
 ## Supported frontmatter fields
 
@@ -14,13 +14,13 @@ Equivalent CLI form: `claude --agents '<json>'` (or a file), one object per agen
 |---|---|---|---|
 | `name` | yes | ≤ 256 chars, no `:` | Identity. Hooks receive it as `agent_type`; the Agent tool's `subagent_type` and `SendMessage` address use it; the filename does not have to match (this roster's convention: it does). |
 | `description` | yes | string | The delegation surface. Always loaded into context; when all non-built-in descriptions exceed **15,000 tokens combined**, Claude Code warns at startup. Say *when* to delegate; "use proactively" encourages automatic delegation. |
-| `tools` | no | comma string or YAML list | Omitted ⇒ inherits every tool available to subagents. If no entry resolves, the agent fails to launch ("would be spawned with zero tools"). Preload Skills with `skills`, not by listing `Skill`. |
+| `tools` | no | comma string or YAML list | Omitted ⇒ inherits every tool available to subagents. If no entry resolves, the agent fails to launch ("would be spawned with zero tools"). Use `skills` to preload content. Include `Skill` only when the agent needs on-demand invocation. |
 | `disallowedTools` | no | same format | Applied before `tools`. An entry with a specifier (`Bash(git push *)`) still removes the **whole** tool. |
 | `model` | no | `sonnet`, `opus`, `haiku`, `fable`, full ID, `inherit` | Omitted ⇒ per-invocation parameter → frontmatter → `CLAUDE_CODE_SUBAGENT_MODEL` → the main conversation's model. |
 | `permissionMode` | no | `default`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`, `plan`, `manual` (= default) | Omitted ⇒ inherits the main conversation's mode. Ignored for plugin subagents. |
 | `maxTurns` | no | positive integer | At the limit the output is returned marked **partial**; the parent may resume it. |
 | `autoCompactWindow` | no | 100000–1000000 | Lowers the subagent's auto-compact window. |
-| `skills` | no | YAML list | Full skill content injected at startup (not just the description). Unlisted skills stay invokable through the Skill tool. |
+| `skills` | no | YAML list | Full skill content injected at startup (not just the description). On-demand invocation depends on access to the Skill tool. |
 | `mcpServers` | no | list of names, or inline definitions | Names must be configured servers. Ignored for plugin subagents. |
 | `hooks` | no | mapping | Lifecycle hooks scoped to this subagent. Ignored for plugin subagents. |
 | `memory` | no | `user`, `project`, `local` | Persistent memory scope across sessions. |
@@ -44,7 +44,7 @@ Any other key is ignored silently. This roster also carries `version` / `last_re
 | `~/.claude/agents/` | all projects | 4 |
 | plugin `agents/` directory | where the plugin is enabled, name scoped `plugin:agent` | 5 (lowest) |
 
-Same `name` in two locations ⇒ the higher-priority one wins silently. Both `.claude/agents/` and `~/.claude/agents/` are scanned **recursively**; identity comes from `name`, never from the subfolder, so **any `.md` with a `name` under an agents root becomes an agent** (eval fixtures under an agents root must not be `.md`). Plugin agents ignore `hooks`, `mcpServers`, and `permissionMode`.
+Across project ancestors the nearest root wins. Within one root, filesystem read order decides, so the file survey reports ambiguity. Confirm managed, active CLI, and `--add-dir` definitions in the native inventory. Both `.claude/agents/` and `~/.claude/agents/` are scanned **recursively**; identity comes from `name`, never from the subfolder, so **any `.md` with a `name` under an agents root becomes an agent** (eval fixtures under an agents root must not be `.md`). Plugin agents ignore `hooks`, `mcpServers`, and `permissionMode`. They use `plugin:agent` or `plugin:subdirectory:agent` names. A custom clone has a separate unqualified name.
 
 Built-in agent names (never reuse): `Explore`, `Plan`, `general-purpose`, `statusline-setup`, `claude-code-guide`; `fork` is the Agent tool's self-fork type.
 

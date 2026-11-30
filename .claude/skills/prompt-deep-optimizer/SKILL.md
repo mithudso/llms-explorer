@@ -3,8 +3,8 @@ name: prompt-deep-optimizer
 description: >-
   Optimize production system prompts, instruction blocks and tool templates that live in code and run repeatedly. Audit 16 domains, fix Medium+ findings, verify intent and recommend an optimization algorithm or structural-only mode. TRIGGER: "optimize this system prompt", "run pdo", "harden our tool template", "fix inconsistent production prompt output", "choose an algorithm for this production prompt", "evaluate a prompt champion against a holdout". SKIP: one-off or exploratory prompts under about 600 tokens → prompt-helper-optimizer; whole subagent definitions → agent-deep-optimizer; SKILL.md → skill-optimizer; prose → writing-expert (references/document-critique.md); whole task execution → p; eval suites → deep-eval-optimizer; prompt cost/model choice → misc-catch-all (references/prompt-cost-estimator/prompt-cost-estimator.md). Machine-generated or DSPy-compiled targets receive algorithm advice only.
 category: developer
-version: "2.12.1"
-updated: "2026-11-11"
+version: "2.12.2"
+updated: "2026-11-30"
 model: claude-opus-5-5
 effort: xhigh
 whenToUse:
@@ -38,9 +38,11 @@ keywords:
   - empirical prompt optimization
   - policy optimization
 metadata:
+  version: "2.12.2"
+  delta: "Reconcile the site and maintained skill package for public distribution."
   changelog_ref: references/CHANGELOG.md
 related_skills:
-  - deep-eval-optimizer
+  - misc-catch-all
   - skill-optimizer
   - prompt-helper-optimizer
   - writing-expert
@@ -73,7 +75,7 @@ A run missing any applicable criterion above failed. Two runs never reach Step 6
 ## Look for llms files first
 
 Before reading the production prompt repository (pasted text is already the direct input) raw, look for its llms files and open them by size. If you have the repo, step 4 sets the order.
-1. Look for the subject's `llms.txt`, its hub llms map, and memory-central keyword-index rows for the target terms.
+1. Locate the subject’s `llms.txt` and any relevant documentation index.
 2. Run `wc -c` first (or read `x-markdown-tokens` on a remote). Read a file whole only when it fits. Otherwise search it.
 3. Use `llms-facts.txt` and `llms-sitemap.txt` for lookups. Treat `llms-small.txt` as a map, not a fact store.
 4. If you have the repo, grep the code before you open an llms file. The code is the authority. Use maps to find the right file and verify every fact against its `path:line`.
@@ -139,6 +141,8 @@ Every iteration runs **all applicable passes (up to 16)** against the current pr
 ---
 
 ## Tooling and caps
+
+Set SKILL_DIR to the absolute directory of the pinned guide.
 
 Every mechanical step runs through one stdlib-only helper, so its result is a value you did not author:
 
@@ -296,9 +300,8 @@ Apply **every** Critical/High/Medium finding in a single rewrite. Each iteration
 - **Voice preserved**: rewrite for correctness and efficiency, not style.
 - **Intent preserved**: change only how the prompt does its job. Never add behaviors the original didn't intend, except deltas justified by an Applied Medium+ finding or a pre-approved Pass E/O default insert; Step 6a lists each delta citing its Changes-made row.
 - **Never invent content**: when a fix needs content the original lacks, emit a `BLOCKED` row instead of guessing. Example: Pass A finds no stated goal → do NOT invent one; flag `BLOCKED: original prompt lacks an explicit goal; rewrite preserves the implied intent <X> but should be reviewed.` BLOCKED rows appear in the Changes-made table with `Status: BLOCKED` and do not satisfy the finding for convergence. The Pass E clarifying-question fallback and the Pass O fallback-chain pattern are pre-approved inserts: apply them as `Applied` rows.
-- **Redact every displayed or exported surface:** original, rewrite, diffs, findings, examples, manifests and saved variants. Keep an unredacted preimage only in the authorized private local snapshot. See `references/output-spec.md` for the common boundary.
-- **Redact secrets and PII before the final rewrite.** Run `pdo_tools.py scan` on the candidate first; do not rely on reading it. The scan reports type and line for API keys, passwords, OAuth tokens, JWT-shaped values, personal emails, phone numbers, and SSNs, never the value. Replace each hit with `[REDACTED: <type>]`. The scan is a floor, not a ceiling: an account ID or internal hostname it does not match still gets redacted. Add the Step 6 footer note:
-  > `Redacted N secret/PII value(s) from the rewrite — restore the original values before deployment.`
+- **Redact secrets and PII before the final rewrite.** Scan the original, candidate and every outbound excerpt, example or diff before displaying them. Show only categories and locations for sensitive findings. Run `pdo_tools.py scan` on the candidate first; do not rely on reading it. The scan reports type and line for API keys, passwords, OAuth tokens, JWT-shaped values, personal emails, phone numbers, and SSNs, never the value. Replace each hit with `[REDACTED: <type>]`. The scan is a floor, not a ceiling: an account ID or internal hostname it does not match still gets redacted. Add the Step 6 footer note:
+  > `Redacted N secret/PII value(s) from the rewrite — bind any required secrets through the authorized runtime secret store.`
 - **Never silently skip a pass**; record `N/A` or `partial` with the reason.
 - **Run the intent-preservation check (Step 6a) before declaring done.**
 
@@ -326,7 +329,7 @@ Re-run all applicable passes on the new prompt after each rewrite. Stop on **any
 
 ### Candidate pool: best-of-pool delivery on non-clean exits
 
-Each iteration's rewrite plus its audited (C/H/M) counts form the candidate pool. On a non-clean exit ship the AUDITED candidate with the best lexicographic (Critical, High, Medium) score, tie-breaking toward the most recent (under the stable-rewrite exit the final rewrite shares the prior iteration's score). Run Step 6a against the shipped candidate and record the selection in the Summary line, e.g. `Status: STALLED, shipped iteration 2 rewrite (0/1/2) over iteration 3 (0/1/4)`.
+Each iteration's rewrite plus its audited (C/H/M) counts form the candidate pool. On a non-clean exit ship the AUDITED candidate with the best lexicographic (Critical, High, Medium) score, tie-breaking toward the most recent; a changed candidate needs its own completed audit at its exact digest. If no budget remains for that audit, ship the best previously audited revision and identify the unverified rewrite. Run Step 6a against the shipped candidate and record the selection in the Summary line, e.g. `Status: STALLED, shipped iteration 2 rewrite (0/1/2) over iteration 3 (0/1/4)`.
 
 ### Per-iteration loop log
 
@@ -362,7 +365,7 @@ Step 6 runs on every invocation that reached Step 2 (halted and short-circuited 
 
 1. **Intent-preservation check** (5-field checklist, finding-justified deltas, 6a0 result + grade).
 2. **Behavioral smoke test** (per-input table, evidence grade per row, or explicit N/A reason).
-3. **Original prompt** as a redacted display copy (unified diff of redacted versions above ~1,500 tokens; omitted only when the reader already holds the file, and say so).
+3. **Original prompt** with sensitive values redacted on every displayed side of the diff (unified diff above ~1,500 tokens; omitted only when the reader already holds the file, and say so).
 4. **Final optimized prompt**: drop-in ready, complete, redacted; best-of-pool on non-clean exits.
 5. **Iteration log** (Step 5 table).
 6. **Changes-made table**, cumulative, with Status column.

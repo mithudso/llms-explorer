@@ -51,8 +51,8 @@ class FailedReplan(unittest.TestCase):
         row = self.rows()['a.sql']
         self.assertEqual(row['status'], 'pending')
         self.assertEqual(row['sha'], self.module.blob_sha(self.target))
-        self.assertEqual(row['failures'][-1]['sha'], self.failed['sha'])
-        self.assertEqual(row['failures'][-1]['note'], 'permission denied')
+        self.assertEqual(row['last_failure']['sha'], self.failed['sha'])
+        self.assertEqual(row['last_failure']['note'], 'permission denied')
         self.assertNotIn('planned_change', row)
 
     def test_route_change_waits_for_retry_then_uses_requested_route(self):
@@ -62,7 +62,7 @@ class FailedReplan(unittest.TestCase):
         row = self.rows()['a.sql']
         self.assertEqual(row['member'], 'code-deep-optimizer')
         self.assertEqual(row['alias'], '/cdo')
-        self.assertEqual(row['failures'][-1]['member'], 'deep-query-optimizer')
+        self.assertEqual(row['last_failure']['member'], 'deep-query-optimizer')
 
     def test_repeated_or_reverted_replans_do_not_duplicate_failures(self):
         self.target.write_text('select 2;\n')
@@ -80,7 +80,7 @@ class FailedReplan(unittest.TestCase):
         self.assertEqual(self.call('retry', 'a.sql')[0], 0)
         row = self.rows()['a.sql']
         self.assertEqual(row['sha'], self.module.blob_sha(self.target))
-        self.assertEqual(row['failures'][-1]['sha'], self.failed['sha'])
+        self.assertEqual(row['last_failure']['sha'], self.failed['sha'])
 
     def test_removed_explicit_route_cannot_queue_an_unroutable_retry(self):
         (self.root/'pipeline.json').write_text('[{"$match": {"active": true}}]')

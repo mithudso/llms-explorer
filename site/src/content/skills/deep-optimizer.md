@@ -10,7 +10,7 @@ inspect and fix findings using each member’s own workflow, fix confirmed Mediu
 verify, and loop until an explicit exit condition — and this skill routes a target to
 the member that owns it.
 
-The catalogue includes: [code-deep-optimizer](/skills/code-deep-optimizer/) (`/cdo`, source
+Start with [application-deep-optimizer](/skills/application-deep-optimizer/) for whole-product work, [seo-deep-optimizer](/skills/seo-deep-optimizer/) for organic search and [ddo](/skills/ddo/) for document repairs. The catalogue also includes [code-deep-optimizer](/skills/code-deep-optimizer/) (`/cdo`, source
 files and repos), [prompt-deep-optimizer](/skills/prompt-deep-optimizer/) (`/pdo`,
 production prompts), [prompt-helper-optimizer](/skills/prompt-helper-optimizer/)
 (`/ph`, one-off prompts), [skill-optimizer](/skills/skill-optimizer/) (`/sko`,

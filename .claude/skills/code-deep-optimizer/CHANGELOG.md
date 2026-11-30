@@ -9,6 +9,15 @@ frontmatter, with no bearing on execution.
 
 2026-10-05 sko v1.15.0->v1.16.0 — Pass H 10/10->11/11 pos, 0/10->0/11 neg (predicted); 1 High + 12 Medium fixed
 
+## 2026-11-25 v1.18.0 — SKaaS source navigation and per-call verification
+
+Use registered project code, documentation and capability search. Correlate each call with its documentation, failure handling, logs, reports and owning public operation across MCP, REST, CLI and web.
+
+## 2026-11-22 — retire memory-central
+
+- Step 0.3b no longer reads `~/.llms`. Prior knowledge now comes from Stele (decisions, lessons,
+  risks) and claude-mem (session history); the report line is `prior knowledge: ...`. No version bump.
+
 ## 2026-11-09 v1.17.0 -> 1.17.1 — require complete file-read coverage
 
 - Read assigned files in bounded, separate slices and record covered line ranges. Hashes establish

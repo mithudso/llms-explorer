@@ -12,7 +12,7 @@ Paste this block into the target's `SKILL.md`, after the first description or ov
 ## Look for llms files first
 
 Before reading `<subject>` raw, look for its llms files and open them by size. If you have the repo, step 4 sets the order.
-1. Look in this order: the subject's `llms.txt` (repo root, `~/.global-ai-hub/skills.llms/<owner>-<repo>.repo/`, `~/.global-ai-hub/llms-concepts/<slug>.llms/`, or a docs site's `/llms.txt`); memory-central rows (`python3 ~/.global-ai-hub/scripts/keyword_index.py query "<terms>" --prefix ~/.llms --top 5 --mode any --json`); the hub indexes (`hub_query_docset`, `hub_search_keyword`, `hub_search_codebase`).
+1. Look in this order: the subject's `llms.txt` (repo root, `~/.global-ai-hub/skills.llms/<owner>-<repo>.repo/`, `~/.global-ai-hub/llms-concepts/<slug>.llms/`, or a docs site's `/llms.txt`); the hub indexes (`hub_query_docset`, `hub_search_keyword`, `hub_search_codebase`).
 2. Run `wc -c` first (or read `x-markdown-tokens` on a remote). Read a file whole only when it fits. Otherwise search it.
 3. Use `llms-facts.txt` and `llms-sitemap.txt` for lookups. Treat `llms-small.txt` as a map, not a fact store.
 4. If you have the repo, grep the code before you open an llms file. The code is the authority, and llms files rarely help there. Use them to find the right file, and verify every fact you act on against its `path:line`.
@@ -28,7 +28,7 @@ Add the section when the skill works on any of these:
 - a repo or codebase (audit, refactor, review, bootstrap, migrate);
 - a docs site or docset (lookup, summary, crawl, conversion);
 - a research domain with a concept pack or llms family;
-- a memory store (memory-central, notes, handoffs, registries);
+- a memory store (notes, handoffs, registries);
 - another skill tree or hub (skill-optimizer is one: it works on skill trees).
 
 ## When it does not apply

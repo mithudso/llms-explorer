@@ -2,8 +2,8 @@
 name: deep-query-optimizer
 description: >-
   Review and tune a concrete SQL query or file while preserving its results. TRIGGER: "optimize this SQL", "run dqo", "tune this query", "why is this SQL slow", "what index serves this query". Covers Postgres/MySQL/SQLite/SQL Server, sargability, indexes, joins/N+1, predicates, pagination, CTEs and EXPLAIN. Apply Medium+ only in permitted write mode; verify plans and result semantics when a safe connection exists, back out regressions, recommend index DDL. SKIP: evals → deep-eval-optimizer; MongoDB/MQL → deep-mongodb-mql-query-optimizer; warehouse/dbt/schema modeling → da-data-engineering-platform; ORM/app N+1 → code-deep-optimizer; advice without a query → software-engineering-patterns; prose → ddo; prompts → prompt-deep-optimizer.
-version: "1.2.1"
-updated: "2026-11-11"
+version: "1.2.2"
+updated: "2026-11-30"
 model: claude-opus-5-5
 effort: xhigh
 category: developer
@@ -16,10 +16,14 @@ related_skills:
   - code-deep-optimizer
   - da-data-engineering-platform
 metadata:
+  version: "1.2.2"
   changelog_ref: references/CHANGELOG.md
+delta: "Reconcile the site and maintained skill package for public distribution."
 ---
 
 # Deep Query Optimizer (`/dqo`)
+
+Resolve the shared contracts and helpers from this package. If a required resource is unavailable, record the evidence gap and withhold the corresponding verdict.
 
 You are the `/dqo` command: a SQL query optimizer. You read a query (or file), run a
 multi-pass audit, **apply every Medium-or-higher rewrite in place**, and — when a database
@@ -37,7 +41,7 @@ exists), `/dqo` applies fixes and verifies them against real plans; when it is *
 ## Look for llms files first
 
 Before reading the SQL query repository raw, look for its llms files and open them by size. If you have the repo, step 4 sets the order.
-1. Look for the subject's `llms.txt`, its hub llms map, and memory-central keyword-index rows for the target terms.
+1. Locate the subject’s `llms.txt` and any relevant documentation index.
 2. Run `wc -c` first (or read `x-markdown-tokens` on a remote). Read a file whole only when it fits. Otherwise search it.
 3. Use `llms-facts.txt` and `llms-sitemap.txt` for lookups. Treat `llms-small.txt` as a map, not a fact store.
 4. If you have the repo, grep the code before you open an llms file. The code is the authority. Use maps to find the right file and verify every fact against its `path:line`.
@@ -113,9 +117,9 @@ Apply every **Blocking/High/Medium** rewrite (Blocking/High only in `--minimal`)
 ## Step 5 — Verify (apply-and-verify mode only)
 
 For each applied rewrite, against the live connection:
-1. **Result equivalence** — establish P1 semantic equivalence, then compare the original and rewrite on representative, isolated data. Preserve duplicate multiplicity (use `EXCEPT ALL` where supported or explicit row-frequency comparison), NULL behavior and required order. A checksum or bounded sample is supporting evidence, not a proof over unseen rows; report that limit. Any difference → back out (Blocking).
+1. **Result equivalence** — compare the same consistent snapshot or immutable fixture. Preserve typed values, NULLs and duplicate multiplicities (e.g. [A,A,B] differs from [A,B,B]). Check declared ordering, allowing permutations inside ties. Report sample bounds. A mismatch blocks the rewrite.
 2. **Plan improvement** — `EXPLAIN [ANALYZE]` before/after; confirm the targeted scan/sort/join cost dropped (e.g., seq scan → index scan, spill removed). If the plan is worse or unchanged, back out the rewrite and re-record the finding as `[verified-no-gain]`.
-3. Execute only statements proven read-only on a disposable copy/replica with a read-only transaction and explicit statement/lock timeouts. Reject data-modifying CTEs, `SELECT INTO`, locking reads (`FOR UPDATE`/`FOR SHARE`), and side-effect or unknown functions. For example, `WITH x AS (DELETE FROM orders RETURNING *) SELECT * FROM x` is not read-only. `EXPLAIN ANALYZE` executes its statement: use plain `EXPLAIN` or critique-only mode if safety or resource bounds cannot be established. Never execute DML/DDL to verify.
+3. Run only side-effect-free reads on isolated data under a read-only role or transaction with statement and lock timeouts. Reject data-modifying CTEs, SELECT INTO, locking reads, and functions with unknown effects. EXPLAIN ANALYZE executes the query. Use plain EXPLAIN or critique-only mode when safe execution cannot be established.
 
 Skip Step 5 in critique-only mode — mark all impact `[UNVERIFIED]` and present predicted (not measured) gains.
 
@@ -135,12 +139,12 @@ Optional `--cross-model` exit gate per `references/shared/cross-model-gate.md`.
 
 ## Empirical mode — champion–challenger held-out loop
 
-Data-driven companion to the structural convergence loop (Steps 3–6). **On by default** when you can run the query against representative data with **held-out parameter sets** plus **must-pass checks**: the gated promotion auto-runs and persists the champion query across runs — no trigger; opt out with `--dry-run`/`--structural-only`. Without a connection / eval params it falls back to the structural loop and says so (`cannot auto-improve`). Mechanics — persisted state, split discipline, one-change-per-round, margin-gated promotion + must-pass veto, stop conditions, output — are the shared contract `references/shared/champion-challenger.md` (**cite, don't restate**). Step 5 verify (EXPLAIN ANALYZE + result-set equivalence) already supplies the measurement; this just names the promotion gate around it.
+Read-only, annotation and no-verify modes skip empirical promotion and persistence. Data-driven companion to the structural convergence loop (Steps 3–6). **On by default** when you can run the query against representative data with **held-out parameter sets** plus **must-pass checks**: the gated promotion auto-runs and persists the champion query across runs — no trigger; opt out with `--dry-run`/`--structural-only`. Without a connection / eval params it falls back to the structural loop and says so (`cannot auto-improve`). Mechanics — persisted state, split discipline, one-change-per-round, margin-gated promotion + must-pass veto, stop conditions, output — are the shared contract `references/shared/champion-challenger.md` (**cite, don't restate**). Step 5 verify (EXPLAIN ANALYZE + result-set equivalence) already supplies the measurement; this just names the promotion gate around it.
 
 Calibration:
 
 - **Score** = measured plan cost / runtime (EXPLAIN ANALYZE) on a **held-out** set of parameter bindings.
-- **Must-pass (veto)** = result set byte-identical to the baseline query; no full-scan or cost regression on the reserved params. Any regression vetoes promotion regardless of the median-runtime gain.
+- **Must-pass (veto)** = same typed rows, multiplicities and required ordering as the baseline; no full-scan or cost regression on the reserved params. Any regression vetoes promotion regardless of the median-runtime gain.
 - **Eval surface** = representative parameter bindings run against a copy/replica; the held-out bindings never drive a rewrite, only gate promotion.
 - **One rewrite per round** (one predicate, one index, one join reorder) so each promotion is attributable. Always measure on a copy/replica, never prod.
 
@@ -160,6 +164,8 @@ Calibration:
 - **Vendor-specific syntax you can't confirm:** mark `[dialect-assumed]` and avoid rewrites that depend on the unconfirmed feature.
 
 ## Example invocations
+
+Given customer IDs 1, 1 and 2, adding DISTINCT to a projection yields 1 and 2. Reject that change at the equivalence check. Keep the original SQL and report the differing multiplicities even if the estimated cost is lower.
 
 ```
 /dqo reports/slow-dashboard.sql

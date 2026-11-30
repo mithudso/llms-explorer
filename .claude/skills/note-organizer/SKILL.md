@@ -11,8 +11,8 @@ description: >-
   llms-txt-tooling (references/document-distiller.md); saving a memory entry without
   reorganizing notes belongs to the host memory workflow.
 category: custom
-version: 1.3.1
-updated: '2026-11-11'
+version: "1.3.2"
+updated: "2026-11-30"
 model: claude-sonnet-5-5
 effort: medium
 whenToUse:
@@ -42,7 +42,9 @@ related_skills:
 - content-ingestion-extraction
 - writing-expert
 metadata:
+  version: "1.3.2"
   changelog_ref: references/CHANGELOG.md
+delta: "Reconcile the site and maintained skill package for public distribution."
 ---
 
 # Note Organizer
