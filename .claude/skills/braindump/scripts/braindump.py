@@ -38,7 +38,7 @@ RAW_DIR = os.path.join(STORE, "raw")
 
 CATEGORIES = {
     "career": "job search, applications, interviews, positioning, long-term career moves",
-    "work": "day-job TAM work: accounts, cases, customers, colleagues, process",
+    "work": "day-job work: accounts, cases, customers, colleagues, process",
     "projects": "side projects and repos: what to build, fix, or change",
     "ideas": "new product, tool, or business ideas not yet tied to a project",
     "learning": "things to learn, read, or understand; insights from reading",

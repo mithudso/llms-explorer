@@ -1,12 +1,11 @@
 ---
 name: todo
-version: "1.2.1"
-updated: "2026-11-11"
+version: "1.2.2"
+updated: "2026-11-30"
 owner: mitch
 description: >-
   Personal to-do list in one markdown file: add items by hand, mark them done, list what is open,
-  and sync in tasks left lingering from sessions (unfinished TaskCreate items and open rows in
-  memory-central *_actions_llms.md). Braindumps feed it automatically; it two-way syncs with the
+  and sync in tasks left lingering from sessions (unfinished TaskCreate items). Braindumps feed it automatically; it two-way syncs with the
   StickySites extension's to-do list and with peer boxes over SSH. TRIGGER: "/todo",
   "add to my to-do", "remind me to", "what's on my list", "what's left across my sessions",
   "mark X done". SKIP: in-session step tracking (use TaskCreate), repo issue trackers.
@@ -21,7 +20,9 @@ model: claude-haiku-5-5
 effort: low
 category: custom
 metadata:
+  version: "1.2.2"
   changelog_ref: references/CHANGELOG.md
+delta: "Reconcile the site and maintained skill package for public distribution."
 ---
 
 # To-do
@@ -47,7 +48,6 @@ python3 $T add "Call the dentist"        # manual add
 python3 $T list                           # open items with 8-char ids
 python3 $T done 3fa9c2e1                  # or a unique substring of the text
 python3 $T sync                           # pull lingering session tasks now
-python3 $T sync --tiers 2,3 --since-days 120     # wider net (tier 3 = raw logs, noisier)
 ```
 
 ## Behavior
@@ -60,7 +60,6 @@ python3 $T sync --tiers 2,3 --since-days 120     # wider net (tier 3 = raw logs,
 
 - **SessionEnd hook** runs `todo.py hook-session-end`, which syncs:
   - unfinished TaskCreate items (`pending`/`in_progress`) from the session that just ended, and from any other session idle for 30+ minutes;
-  - open or blocked rows from `$HOME/.llms/*_actions_llms.md`, tier 2 only (agent memory; tier 1 is standing rules from instruction files), first seen within 60 days (memory-central rebuilds these nightly).
 - **Braindumps** call `todo.add_item` for every task they find.
 
 ## StickySites and peer boxes

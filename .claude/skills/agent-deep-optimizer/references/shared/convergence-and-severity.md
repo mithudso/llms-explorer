@@ -210,7 +210,7 @@ permitted.
   model family via the copilot-adversarial-review pattern; Medium+ findings re-enter the loop for
   at most one extra iteration (counts against the cap); unresolved findings are reported as
   "cross-model residuals", never silently applied. Full mechanics, confidentiality preconditions,
-  and per-skill insertion points: `~/.claude/skill-consolidation/cross-model-gate.md`.
+  and per-skill insertion points: `references/shared/cross-model-gate.md`.
 
 ## Composed artifacts
 

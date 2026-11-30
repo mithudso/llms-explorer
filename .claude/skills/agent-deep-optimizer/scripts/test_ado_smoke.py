@@ -3,6 +3,8 @@ import argparse
 import contextlib
 import io
 import json
+import tempfile
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -11,10 +13,22 @@ import ado_tools
 
 class SmokeIsolation(unittest.TestCase):
     def test_probe_removes_builtin_and_mcp_tools(self):
-        result = argparse.Namespace(returncode=0, stdout='{"result":"READY"}', stderr="")
-        args = argparse.Namespace(cwd=".", target="sample-agent", agents_json=None, timeout=1)
+        def respond(command, **_kwargs):
+            override = json.loads(Path(command[command.index("--agents") + 1]).read_text())
+            definition = override[command[command.index("--agent") + 1]]
+            marker = definition["prompt"].split()[-1]
+            return argparse.Namespace(
+                returncode=0, stdout=json.dumps({"type": "result", "result": marker}), stderr=""
+            )
+
+        definition = json.dumps({"sample-agent": {"description": "A smoke test", "prompt": "Return a summary."}})
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / "agents.json"
+        path.write_text(definition)
+        args = argparse.Namespace(cwd=directory.name, target="sample-agent", agents_json=str(path), timeout=1)
         with patch.object(ado_tools.shutil, "which", return_value="/test/claude"), \
-                patch.object(ado_tools.subprocess, "run", return_value=result) as run, \
+                patch.object(ado_tools.subprocess, "run", side_effect=respond) as run, \
                 contextlib.redirect_stdout(io.StringIO()) as output:
             with self.assertRaises(SystemExit) as stopped:
                 ado_tools.smoke(args)

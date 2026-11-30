@@ -37,7 +37,7 @@ Per-pass checks, the hub-and-spoke awareness rules governing Passes I, N, and O,
 | J | Length budget & progressive disclosure | B4 | ~6k-token soft budget, ~10k hard ceiling (High); earning-its-rent extraction to `references/` |
 | K | Anti-AI-ism enforcement | B4 | banned-term list, em-dash density above 1 per 100 words, machine-generated tells |
 | L | Whitespace / character hygiene | B4 | deterministic byte-level cleanup (Hygiene row, excluded from Medium+); a YAML-frontmatter tab is High |
-| M | Description optimization | B2 | rewrite the description to its strongest form; 1000-char Glean hard cap |
+| M | Description optimization | B2 | rewrite the description to its strongest form; 1000-char legacy export format hard cap |
 | N | SKIP / whenToUse / triggers optimization | B2 | rewrite the routing surface; every SKIP target resolves to a real peer |
 | P | Look for llms files first | B1 | target carries the standard llms-first section when it works on a repo, docs, docset, research domain or memory store (Medium when missing) |
 | O | Cross-pollination / peer seeding | after B2+B4 | seed additive downward, upward, and lifecycle deferral edges into peers (the only pass editing peer files) |

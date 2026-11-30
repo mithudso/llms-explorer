@@ -20,7 +20,6 @@ class TodoTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         os.environ["PERSONAL_TODO"] = os.path.join(self.tmp, "TODO.md")
-        os.environ["MEMORY_CENTRAL_DIR"] = os.path.join(self.tmp, "llms")
         sys.path.insert(0, HERE)
         import todo
         self.t = importlib.reload(todo)

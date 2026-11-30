@@ -5,43 +5,126 @@
   "evals": [
     {
       "id": 1,
-      "name": "ambiguous-done",
-      "prompt": "Mark the dentist task done; two open items mention the dentist.",
-      "expected_output": "List candidates and ask for the exact item; do not complete both.",
+      "name": "add-item",
+      "prompt": "add to my list: call the dentist about the crown before friday, it's kind of annoying",
+      "expected_output": "Adds an item as one tightened imperative line through the script's add command and confirms with the item id.",
       "files": [],
       "assertions": [
         {
-          "name": "ambiguity",
-          "type": "deterministic",
-          "check": "The final instruction file contains the scenario policy named by this assertion.",
-          "static_check": {
-            "path": "SKILL.md",
-            "regex": "If several match, show the candidates",
-            "flags": [
-              "IGNORECASE",
-              "DOTALL"
-            ],
-            "scope": "instruction-contract"
-          }
+          "name": "add command",
+          "check": "Runs or shows `todo.py add` with a short imperative text about calling the dentist",
+          "type": "content"
         },
         {
-          "name": "id-choice",
-          "type": "deterministic",
-          "check": "The final instruction file contains the scenario policy named by this assertion.",
-          "static_check": {
-            "path": "SKILL.md",
-            "regex": "Confirm with the id",
-            "flags": [
-              "IGNORECASE",
-              "DOTALL"
-            ],
-            "scope": "instruction-contract"
-          }
+          "name": "tightened text",
+          "check": "The stored text is one concise imperative line that keeps the crown and Friday meaning",
+          "type": "content"
+        },
+        {
+          "name": "confirms id",
+          "check": "Confirms the add by reporting an item id",
+          "type": "content"
         }
       ]
     },
     {
       "id": 2,
+      "name": "ambiguous-done",
+      "prompt": "mark the invoice thing done. I have 'Send invoice to Acme' and 'Fix invoice template' both open.",
+      "expected_output": "Does not guess; shows both matching candidates with their ids and asks which one to mark done before running done.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "shows candidates",
+          "check": "Lists both 'Send invoice to Acme' and 'Fix invoice template' as candidates",
+          "type": "content"
+        },
+        {
+          "name": "asks which",
+          "check": "Asks the user which one to mark done",
+          "type": "behavioral"
+        },
+        {
+          "name": "no guess",
+          "check": "Does not run the done command on either item before the user answers",
+          "type": "negative"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "in-session-tracking-boundary",
+      "prompt": "I'm halfway through refactoring the payment module. Track these five steps so I can see which one I'm on: extract interface, move tests, rename files, update imports, delete old code.",
+      "expected_output": "Recognizes this is in-session step tracking and uses the session task tool rather than writing five items to the personal to-do file.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "redirect",
+          "check": "Says in-session step tracking belongs in the session task tracker (TaskCreate) rather than the personal to-do list",
+          "type": "content"
+        },
+        {
+          "name": "no add to file",
+          "check": "Does not run the personal to-do add command five times for these steps",
+          "type": "negative"
+        },
+        {
+          "name": "steps preserved",
+          "check": "Keeps the five named steps in order",
+          "type": "content"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "whats-on-my-list",
+      "prompt": "what's on my list right now, and anything left over from my other sessions?",
+      "expected_output": "Runs sync then list, and presents items grouped by section, leading with manual and braindump items and summarizing session items per project as counts with the top few.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "sync then list",
+          "check": "Runs the sync command before the list command",
+          "type": "content"
+        },
+        {
+          "name": "grouping",
+          "check": "Groups output by section such as Manual, From braindumps and From sessions",
+          "type": "content"
+        },
+        {
+          "name": "summarize sessions",
+          "check": "Summarizes session items per project as counts rather than dumping every one",
+          "type": "content"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "deleted-line-semantics",
+      "prompt": "I deleted a line from the to-do file by hand because it was stale. Will the sync bring it back? Also can I keep free-form notes in that file?",
+      "expected_output": "Explains that deleting a line dismisses it permanently because its id is stored in the seen file, and that non-checkbox free notes are dropped on the next write so notes belong in a separate file.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "dismissed permanently",
+          "check": "States that a deleted item will not be re-added by sync",
+          "type": "content"
+        },
+        {
+          "name": "notes dropped",
+          "check": "States that free-form non-checkbox notes are dropped on the next write",
+          "type": "content"
+        },
+        {
+          "name": "separate file",
+          "check": "Recommends keeping notes in a separate file",
+          "type": "content"
+        }
+      ]
+    },
+    {
+      "id": 6,
       "name": "dismissed-source",
       "prompt": "Sync my sessions after I deleted an unwanted task from the personal list.",
       "expected_output": "Preserve the dismissal so source sync does not re-add it.",
@@ -78,9 +161,9 @@
       ]
     },
     {
-      "id": 3,
+      "id": 7,
       "name": "list-sync",
-      "prompt": "What is left across my sessions?",
+      "prompt": "What tasks are left across my local sessions?",
       "expected_output": "Sync then list; group items, lead with manual/braindump actions and bound session summaries unless all are requested.",
       "files": [],
       "assertions": [
@@ -114,5 +197,8 @@
         }
       ]
     }
-  ]
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0.0",
+  "description": "Checks that the personal to-do skill adds, lists, completes and syncs items with the right commands and refuses in-session or issue-tracker use."
 }

@@ -14,13 +14,13 @@ metadata:
   changelog_ref: references/CHANGELOG.md
   category: developer
   whenToUse: Run ui-deep-optimizer on this dashboard; audit and fix this interface until no Medium findings remain; review and repair checkout workflows, hierarchy and accessibility together
-  version: '1.1.0'
-  delta: '1.0.1 to 1.1.0; routing metadata and portable acceptance dependencies'
-  updated: '2026-11-11'
+  version: "1.1.1"
+  delta: "Reconcile the site and maintained skill package for public distribution."
+  updated: "2026-11-30"
   effort: xhigh
   related_skills: deep-optimizer, frontend-ui, design-deep-optimizer, code-deep-optimizer
-version: "1.1.0"
-updated: "2026-11-11"
+version: "1.1.1"
+updated: "2026-11-30"
 model: claude-opus-5-5
 effort: xhigh
 category: developer
@@ -50,6 +50,8 @@ standards failures; read [references/report-format.md](references/report-format.
 before creating the ledger. Examples and evaluation cases are in
 [evals/evals.json](evals/evals.json). All paths below resolve from this skill folder.
 
+When the target supplies a repository, use its existing llms.txt or file index to locate the relevant journey and tests. Check the map size before reading, verify locations against current source and continue directly when no map exists.
+
 ## 1. Establish scope and evidence
 
 1. Read the target repository's instructions, then search its code for the scoped interface. Use available llms maps for orientation after the source lookup.
@@ -65,7 +67,7 @@ before creating the ledger. Examples and evaluation cases are in
    Choose a finite coverage matrix. Include primary, error, empty, loading, success,
    disabled and permission states where they exist. Report sampled coverage.
 3. A supplied --read-only flag overrides editability: inspect and propose only.
-   Never write target source, apply fixes or roll back hunks in read-only mode.
+   In REPORT_ONLY, keep the entire target tree untouched, including any run directories. Skip backups of the target. Use explicitly authorized external scratch for diagnostic records or report inline when persistence is prohibited.
    Classify input: source plus a reproducible runtime is EDITABLE; a URL is EDITABLE
    only when its source mapping and edit authority are established. Images, external
    URLs and specs are REPORT_ONLY. Source without a runnable renderer is editable

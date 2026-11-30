@@ -6,7 +6,7 @@ Usage:
   todo.py add "text" [--source manual|braindump:<path:line>]
   todo.py done <id-or-substring>
   todo.py list [--all]
-  todo.py sync [--tiers 2,3] [--since-days N] [--session ID] [--quiet]
+  todo.py sync [--session ID] [--quiet]   # --tiers and --since-days are accepted and ignored
   todo.py peer-sync [TARGET ...] [--quiet]   # default targets: lines of .peers next to the list
   todo.py export-json                         # used by peer-sync on the remote side
   todo.py import-json --expect HASH < doc     # used by peer-sync on the remote side
@@ -45,7 +45,6 @@ STATE_FILE = os.path.join(TODO_DIR, ".todo-sync-state.json")
 LOCK_FILE = os.path.join(TODO_DIR, ".todo.lock")
 PEERS_FILE = os.path.join(TODO_DIR, ".peers")
 LOG_FILE = os.path.join(TODO_DIR, ".todo-sync.log")
-LLMS_DIR = os.environ.get("MEMORY_CENTRAL_DIR", os.path.join(HOME, ".llms"))
 TASKS_DIR = os.path.join(HOME, ".claude/tasks")
 PROJECTS_DIR = os.path.join(HOME, ".claude/projects")
 SCRIPT = os.path.abspath(__file__)
@@ -306,29 +305,6 @@ def add_item(text, source="manual"):
         return item["id"] if st.add(item) else None
 
 
-def memory_central_actions(tiers, since_days):
-    """Open/blocked rows from ~/.llms/<project>_actions_llms.md (built nightly by memory-central).
-
-    Tier 1 rows come from instruction files (CLAUDE.md, commands) and are standing rules, not
-    lingering work, so the default is tier 2 (agent memory) only; tier 3 is raw logs.
-    """
-    cutoff = (dt.date.today() - dt.timedelta(days=since_days)).isoformat()
-    for path in sorted(glob.glob(os.path.join(LLMS_DIR, "*_actions_llms.md"))):
-        proj = os.path.basename(path)[: -len("_actions_llms.md")]
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                cells = [c.strip() for c in line.strip().strip("|").split("|")]
-                if len(cells) != 5 or cells[0] in ("item", "---"):
-                    continue
-                item, status, first_seen, tier, source = cells
-                if status not in ("open", "blocked") or not tier.isdigit():
-                    continue
-                if int(tier) not in tiers or first_seen < cutoff:
-                    continue
-                meta = f"since {first_seen}" + (" · blocked" if status == "blocked" else "") + f" · `{source}`"
-                yield proj, item, meta
-
-
 def session_project(session_id):
     """Project name for a session, from the cwd recorded in its transcript."""
     for path in glob.glob(os.path.join(PROJECTS_DIR, "*", f"{session_id}.jsonl")):
@@ -366,8 +342,7 @@ def lingering_session_tasks(ended_session=None, idle_minutes=30):
 def sync_sources(tiers=(2,), since_days=60, ended_session=None):
     with Store() as st:
         added = 0
-        rows = [("memory-central", r) for r in memory_central_actions(tiers, since_days)]
-        rows += [("task", r) for r in lingering_session_tasks(ended_session)]
+        rows = [("task", r) for r in lingering_session_tasks(ended_session)]
         for src, (proj, text, meta) in rows:
             if text and st.add(new_item(text, src=src, proj=proj, meta=meta)):
                 added += 1
@@ -590,8 +565,8 @@ def main():
     sub.add_parser("done").add_argument("key")
     sub.add_parser("list").add_argument("--all", action="store_true")
     s = sub.add_parser("sync")
-    s.add_argument("--tiers", default="2", help="comma list of memory-central tiers, e.g. 2,3")
-    s.add_argument("--since-days", type=int, default=60)
+    s.add_argument("--tiers", default="2", help="ignored; kept so existing callers keep working")
+    s.add_argument("--since-days", type=int, default=60, help="ignored; kept so existing callers keep working")
     s.add_argument("--session")
     s.add_argument("--quiet", action="store_true")
     p = sub.add_parser("peer-sync")

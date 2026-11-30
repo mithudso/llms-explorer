@@ -9,7 +9,7 @@ shared contract `references/shared/champion-challenger.md`. Cite it; do not rest
 
 - **On by default** when the code ships with a test/benchmark eval set plus must-pass checks.
 - It persists the champion across runs at
-  `~/.claude/skill-consolidation/champions/<target-slug>/champion.json`. The prior champion is
+  `<state-dir>/champions/<target-slug>/champion.json`. The prior champion is
   archived beside it as `champion.<ts>.json`.
 - Opt out with `--no-empirical`. Run without persisting with `--dry-run` / `--no-promote`.
   `--read-only` implies `--dry-run`. `--no-verify` and `--annotate` force `--no-empirical`.

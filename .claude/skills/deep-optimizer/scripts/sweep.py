@@ -18,7 +18,9 @@ with `done`. Pure stdlib.
     sweep.py retry PATH                    explicitly requeue a failed row, keeping history
 
 Ledger: `<DIR>/.sweep/ledger.json` for a folder sweep, `<git root>/.sweep/session.json`
-for a session sweep, or --ledger PATH. Re-running `plan` keeps `done` rows whose
+for a session sweep, or --ledger PATH. Pass the same --folder DIR, --session,
+or --ledger PATH on every follow-up command. Without a selector the current
+directory must belong to exactly one existing sweep. Re-running `plan` keeps `done` rows whose
 file sha is unchanged, so an interrupted or repeated sweep resumes where it
 stopped instead of starting over.
 
@@ -35,6 +37,7 @@ import json
 import os
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
 SCHEMA = 1
@@ -48,8 +51,10 @@ IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".fig"}
 UI_EXT = {".html", ".htm", ".css", ".scss"}
 
 MEMBERS = {
+    "ui-deep-optimizer": "/ui-deep-optimizer",
     "code-deep-optimizer": "/cdo",
-    "document-critique": "/ddo",
+    "ddo": "/ddo",
+    "document-critique": "document-critique",
     "prompt-deep-optimizer": "/pdo",
     "skill-optimizer": "/sko",
     "agent-deep-optimizer": "/ado",
@@ -63,7 +68,7 @@ MEMBERS = {
 }
 
 
-def route(rel: str) -> tuple[str | None, str]:
+def route(rel: str, prose: str = "repair") -> tuple[str | None, str]:
     """(member, why) for a repo-relative path; member None means skip, with a reason."""
     p = Path(rel)
     name, ext = p.name, p.suffix.lower()
@@ -90,7 +95,9 @@ def route(rel: str) -> tuple[str | None, str]:
     if ext in CODE_EXT:
         return "code-deep-optimizer", "source"
     if ext in DOC_EXT:
-        return "document-critique", "prose"
+        if prose == "findings" or ext in {".docx", ".pdf"}:
+            return "document-critique", "prose findings only"
+        return "ddo", "editable prose repair"
     return None, f"no member optimizer for '{ext or name}'"
 
 
@@ -214,36 +221,57 @@ def cmd_plan(args) -> int:
             return 1
         rels = enumerate_session(root, args.base, args.since)
     path = ledger_path(args, root, bool(args.session))
-    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"rows": {}}
+    kind = "session" if args.session else "folder"
+    old = load(path) if path.exists() else {"root": str(root), "kind": kind, "rows": {}}
+    if Path(old["root"]).resolve() != root or old["kind"] != kind:
+        print(f"sweep: {path} belongs to another sweep; select its own ledger", file=sys.stderr)
+        return 1
+    set_rels = set(rels)
+    missing_running = [rel for rel, row in old["rows"].items()
+                       if row["status"] == "running" and rel not in set_rels]
+    if missing_running:
+        print("sweep: an in-flight target left the plan; finish its claim or reset it first", file=sys.stderr)
+        return 1
     rows = {}
     for rel in rels:
         full = root / rel
         sha = blob_sha(full)
-        member, why = route(rel)
-        member = overrides.get(Path(rel).suffix.lower(), member)
+        member, why = route(rel, args.prose)
+        ext = Path(rel).suffix.lower()
+        if ext in overrides:
+            member, why = overrides[ext], f"--map {ext}={overrides[ext]}"
         prev = old.get("rows", {}).get(rel)
-        same_route = prev and prev.get("member", "") == (member or "")
-        if prev and prev.get("status") == "failed":
-            row = dict(prev)
-            if prev.get("sha") != sha or not same_route:
-                row["planned_change"] = {"sha": sha, "why": why,
-                    "member": member or "", "alias": MEMBERS[member] if member else ""}
-            else:
-                row.pop("planned_change", None)
-            rows[rel] = row  # only explicit retry can requeue a failed attempt
+        alias = MEMBERS[member] if member else ""
+        same_route = prev and prev["member"] == (member or "") and prev["alias"] == alias
+        if prev and prev["status"] == "running":
+            if not same_route:
+                print(f"sweep: {rel} is running under another route; finish or reset its claim first", file=sys.stderr)
+                return 1
+            rows[rel] = prev  # the member may be in the middle of an authorized repair
             continue
-        if prev and prev.get("sha") == sha and same_route and prev.get("status") in ("done", "skipped"):
-            rows[rel] = prev  # resume: finished work at the same content is kept
+        if prev and prev["status"] == "failed":
+            # Retain the original failure receipt even after a file or route change.
+            rows[rel] = dict(prev, member=member or "", alias=alias, why=why)
+            rows[rel].setdefault("failure_sha", prev["sha"])
+            rows[rel].setdefault("failure_member", prev["member"])
+            continue
+        if same_route and prev["sha"] == sha and prev["status"] in ("pending", "done", "skipped"):
+            rows[rel] = prev
             continue
         row = {"sha": sha, "why": why}
-        if prev and prev.get("failures"):
-            row["failures"] = list(prev["failures"])
+        if prev and (prev.get("requires_claim") or prev["status"] == "done"):
+            row["requires_claim"] = True
         if member is None:
             row.update(member="", alias="", status="skipped", note=why)
         else:
             row.update(member=member, alias=MEMBERS[member], status="pending")
         rows[rel] = row
-    data = {"version": SCHEMA, "root": str(root), "kind": "session" if args.session else "folder",
+    for rel, previous in old["rows"].items():
+        if previous["status"] == "failed" and rel not in rows:
+            rows[rel] = dict(previous, excluded=True)
+    for rel in set_rels:
+        rows[rel].pop("excluded", None)
+    data = {"version": SCHEMA, "root": str(root), "kind": kind,
             "planned": now(), "rows": rows}
     save(path, data)
     counts = {}
@@ -265,8 +293,24 @@ def find_ledger(args) -> Path:
         return Path(args.ledger).resolve()
     if args.folder:
         return Path(args.folder).resolve() / ".sweep" / "ledger.json"
-    root = git_root(Path.cwd()) or Path.cwd()
-    return root / ".sweep" / "session.json"
+    cwd = Path.cwd().resolve()
+    git_dir = git_root(cwd)
+    if args.session:
+        if git_dir is None:
+            raise SystemExit("sweep: --session needs a git repository")
+        return git_dir / ".sweep" / "session.json"
+    candidates = []
+    for parent in (cwd, *cwd.parents):
+        folder_ledger = parent / ".sweep" / "ledger.json"
+        if folder_ledger.is_file():
+            candidates.append(folder_ledger)
+        if parent == git_dir:
+            break
+    if git_dir and (git_dir / ".sweep" / "session.json").is_file():
+        candidates.append(git_dir / ".sweep" / "session.json")
+    if len(candidates) != 1:
+        raise SystemExit("sweep: select an existing sweep with --folder DIR, --session, or --ledger PATH")
+    return candidates[0]
 
 
 def cmd_next(args) -> int:
@@ -279,8 +323,9 @@ def cmd_next(args) -> int:
         if len(picked) >= room:
             break
         if r["status"] == "pending":
-            r["status"], r["started"] = "running", now()
-            picked.append({"path": rel, "member": r["member"], "alias": r["alias"], "why": r["why"]})
+            r["status"], r["started"], r["claim"] = "running", now(), uuid.uuid4().hex
+            picked.append({"path": rel, "member": r["member"], "alias": r["alias"], "why": r["why"],
+                           "claim": r["claim"]})
     save(path, data)
     print(json.dumps({"claimed": picked, "in_flight": running + len(picked)}, indent=1))
     return 0
@@ -293,8 +338,48 @@ def cmd_done(args) -> int:
     if row is None:
         print(f"sweep: {args.path} is not in the ledger", file=sys.stderr)
         return 1
+    if row["status"] not in {"pending", "running"}:
+        print(f"sweep: cannot complete a {row['status']} row: {args.path}", file=sys.stderr)
+        return 1
+    if (args.claim or row.get("requires_claim")) and (not args.claim or args.claim != row.get("claim")):
+        print("sweep: claim replaced or missing; use the claim returned by next", file=sys.stderr)
+        return 1
+    if args.status == "done":
+        try:
+            result = blob_sha(Path(data["root"]) / args.path)
+        except OSError as exc:
+            print(f"sweep: cannot verify the completed file: {exc}", file=sys.stderr)
+            return 1
+        if args.verified_sha and result != args.verified_sha:
+            print("sweep: file changed after verification; retain the open row", file=sys.stderr)
+            return 1
+        row["sha"] = result
+    row.pop("claim", None)
     row.update(status=args.status, findings=args.findings, note=args.note, finished=now())
     save(path, data)
+    return 0
+
+
+def cmd_retry(args) -> int:
+    path = find_ledger(args)
+    data = load(path)
+    row = data["rows"].get(args.path)
+    if not row or row["status"] != "failed" or row.get("excluded") or not row["member"]:
+        print("sweep: retry requires a failed, routable target in the current plan", file=sys.stderr)
+        return 1
+    try:
+        current = blob_sha(Path(data["root"]) / args.path)
+    except OSError as exc:
+        print(f"sweep: cannot retry the file: {exc}", file=sys.stderr)
+        return 1
+    previous = {"sha": row.get("failure_sha", row["sha"]),
+                "member": row.get("failure_member", row["member"]),
+                "finished": row.get("finished"), "findings": row.get("findings"), "note": row.get("note")}
+    data["rows"][args.path] = {"status": "pending", "sha": current, "member": row["member"],
+                               "alias": row["alias"], "why": row["why"], "last_failure": previous,
+                               "requires_claim": True}
+    save(path, data)
+    print(f"sweep: {args.path} pending after explicit retry")
     return 0
 
 
@@ -311,7 +396,10 @@ def cmd_status(args) -> int:
             print(f"  {k:<8} {counts[k]}")
     for rel, r in sorted(data["rows"].items()):
         if r["status"] in ("pending", "running", "failed"):
-            print(f"  open: {r['status']:<8} {r['alias']:<6} {rel}")
+            detail = f" — {r.get('note') or 'unspecified failure'}" if r["status"] == "failed" else ""
+            if r.get("excluded"):
+                detail += " (outside current plan)"
+            print(f"  open: {r['status']:<8} {r['alias']:<6} {rel}{detail}")
     return 0
 
 
@@ -321,35 +409,11 @@ def cmd_reset(args) -> int:
     n = 0
     for r in data["rows"].values():
         if r["status"] == "running":
-            r["status"] = "pending"
+            r["status"], r["requires_claim"] = "pending", True
+            r.pop("claim", None)
             n += 1
     save(path, data)
     print(f"sweep: {n} running row(s) back to pending")
-    return 0
-
-
-def cmd_retry(args) -> int:
-    """An explicit retry retains the prior failure rather than erasing it."""
-    path = find_ledger(args)
-    data = load(path)
-    row = data["rows"].get(args.path)
-    if row is None or row.get("status") != "failed":
-        print("sweep: retry requires an existing failed row", file=sys.stderr)
-        return 1
-    if row.get("planned_change", {}).get("member", row.get("member")) not in MEMBERS:
-        print("sweep: retry requires a routable target; replan with --map", file=sys.stderr)
-        return 1
-    target = Path(data["root"]) / args.path
-    if not target.is_file():
-        print("sweep: retry requires an existing target file", file=sys.stderr)
-        return 1
-    row.setdefault("failures", []).append({k: row[k] for k in
-        ("sha", "note", "findings", "finished", "member") if k in row})
-    row.update(row.pop("planned_change", {}))
-    row.update(sha=blob_sha(target), status="pending", note="explicit retry requested")
-    row.pop("finished", None)
-    save(path, data)
-    print(f"sweep: requeued {args.path}; failure history retained")
     return 0
 
 
@@ -360,10 +424,12 @@ def main(argv: list[str] | None = None) -> int:
 
     def where(p):
         p.add_argument("--ledger", default="", help="ledger path override")
-        p.add_argument("--folder", default="", help="folder sweep root (to find its ledger)")
+        group = p.add_mutually_exclusive_group()
+        group.add_argument("--folder", default="", help="folder sweep root (to find its ledger)")
+        group.add_argument("--session", action="store_true", help="select the git session sweep")
 
     p = sub.add_parser("plan", help="enumerate and route targets"); where(p)
-    p.add_argument("--session", action="store_true", help="files created/modified this session, per git")
+    p.add_argument("--prose", choices=("repair", "findings"), default="repair", help="choose the owner for ordinary prose")
     p.add_argument("--base", default="", help="session: diff base (default: merge-base with the default branch)")
     p.add_argument("--since", default="", help='session: git time spec, e.g. "6 hours ago"')
     p.add_argument("--ignore", action="append", default=[], help="glob to exclude (repeatable)")
@@ -372,6 +438,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--n", type=int, default=4, help="concurrency cap (default 4)")
     p = sub.add_parser("done", help="record a finished row"); where(p)
     p.add_argument("path"); p.add_argument("--status", choices=("done", "failed"), required=True)
+    p.add_argument("--claim", help="claim ID returned by next")
+    p.add_argument("--verified-sha", help="git blob SHA-1 of the result on which gates passed")
     p.add_argument("--findings", type=int, default=0); p.add_argument("--note", default="")
     p = sub.add_parser("status", help="counts and open rows"); where(p)
     p = sub.add_parser("reset", help="running rows back to pending"); where(p)

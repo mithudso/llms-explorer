@@ -68,7 +68,7 @@ Not activated (no signal): `frontend-ui`, `misc-catch-all (references/webcrypto-
 guard warns about.
 
 **Stage 0 status: pass.** Every detected domain has a reviewer loaded.
-`memory-central: none for <slug>` (no lessons or conventions file for this repo).
+`prior knowledge: none for <slug>` (no lessons or conventions recorded for this repo).
 
 ---
 
@@ -246,7 +246,7 @@ Iterations: 2 · Active passes: 14/18 (M3, T2, T3, T4 N/A: single-file scope, no
 `index: n/a (outside corpus roots)`: the target is application code, not a file under the
 semantic-index roots.
 
-`memory-central: none for <slug>`: no lessons or conventions rows exist for this repo, so no
+`prior knowledge: none for <slug>`: no lessons or conventions records exist for this repo, so no
 regression checks fired.
 
 ---
@@ -254,7 +254,7 @@ regression checks fired.
 ## Snapshot & rollback
 
 ```
-cp ~/.claude/skill-consolidation/backups/fetch-all.js-20260615-141200/fetch-all.js src/fetch-all.js
+cp <run-dir>/backups/fetch-all.js-20260615-141200/fetch-all.js src/fetch-all.js
 rm src/fetch-all.test.js   # created by C3 this run; a snapshot copy cannot restore its absence
 ```
 

@@ -1,7 +1,7 @@
 ---
 name: generative-engine-optimization
 title: Generative Engine Optimization (GEO) & Answer Engine Optimization (AEO)
-version: "1.1.1"
+version: "1.1.2"
 description: >-
   Advise on content citation strategy for AI answer engines: GEO/AEO, passage answerability, source credibility and per-engine citation measurement.
   TRIGGER: "get cited by AI search", "appear in AI Overviews", "track AI share of voice", "does llms.txt improve citations?".
@@ -41,12 +41,14 @@ related_skills:
   - "content-and-marketing-writing"
   - "ai-rag-retrieval"
   - "eu-ai-act-tdm-opt-out"
-updated: "2026-11-11"
+updated: "2026-11-30"
 model: claude-opus-5-5
 effort: high
 category: custom
 metadata:
+  version: "1.1.2"
   changelog_ref: references/CHANGELOG.md
+delta: "Reconcile the site and maintained skill package for public distribution."
 ---
 
 # Generative Engine Optimization (GEO) & Answer Engine Optimization (AEO)

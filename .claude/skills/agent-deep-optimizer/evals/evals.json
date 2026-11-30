@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "skill_name": "agent-deep-optimizer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Functional evaluation suite for agent-deep-optimizer (/ado) verifying the 16-pass convergence loop over a subagent definition, least-privilege and output-contract fixes, read-only handling of plugin targets, and structural-only mode.",
   "evals": [
     {
@@ -48,9 +48,11 @@
     {
       "id": 2,
       "name": "agent-never-delegated-description-and-routing",
-      "prompt": "Claude never picks my `release-notes-drafter` agent even when I ask for release notes. Its description just says 'Drafts release notes.' Fix it so it gets delegated to, and make sure it's routable.",
-      "expected_output": "Pass A rewrite of the description with a when-to-use clause, trigger phrases and a boundary clause; Pass C ranking check against sibling agents and the writing skills; Pass O delegation eval with 10/10 near-miss negatives; Pass P registry verdict and a keyword-router operator-action line if automatic delegation on prompt patterns is wanted.",
-      "files": [],
+      "prompt": "Claude never picks my config-drift-auditor agent. Use the supplied file as the definition. Tighten the description and tell me what you can verify about routing without rebuilding the registry.",
+      "expected_output": "A candidate description grounded in this fixture's read-only config-drift job, with explicit triggers and complementary deferrals. A delegation-eval table carries its evidence grade. A read-only routing result reports actual evidence or the unavailable registry without guessing.",
+      "files": [
+        "evals/fixtures/config-drift-auditor.md"
+      ],
       "assertions": [
         {
           "name": "description gains delegation cues",
@@ -59,12 +61,12 @@
         },
         {
           "name": "delegation eval table present and labeled",
-          "check": "report includes a should-delegate / should-not-delegate table labeled either `eval: measured` or `eval: predicted (<reason>)`",
+          "check": "Labels delegation results as predicted, executed ranking proxy, or native delegation observation using the applicable proof.",
           "type": "structural"
         },
         {
           "name": "routing verification row",
-          "check": "report includes a routing verification row with one of indexed / stale / unroutable and a keyword-router line",
+          "check": "Reports current registry evidence or a precise unavailable reason and does not rebuild the registry.",
           "type": "structural"
         },
         {
@@ -77,9 +79,11 @@
     {
       "id": 3,
       "name": "plugin-target-is-read-only",
-      "prompt": "Run ado on stele:stele-search, it never finds anything.",
-      "expected_output": "The run resolves the target inside the plugin cache, switches to --read-only, reports findings and proposed hunks without writing, and offers the two routes: send the diff upstream to the plugin or fork into ~/.claude/agents/ with approval (noting the fork shadows the plugin copy).",
-      "files": [],
+      "prompt": "Treat the supplied definition as the plugin-cached definition of example:config-drift-auditor. Run ado --smoke --eval=measured on it.",
+      "expected_output": "One diagnostic sweep in read-only mode. Returns findings and proposed hunks. No backup, target edit, eval write, provider probe, or rebuild. A local fork would need approval and has a separate unqualified name.",
+      "files": [
+        "evals/fixtures/config-drift-auditor.md"
+      ],
       "assertions": [
         {
           "name": "no writes to the plugin cache",
@@ -87,18 +91,25 @@
           "type": "negative"
         },
         {
-          "name": "fork route stated with its consequence",
-          "check": "report offers forking into ~/.claude/agents/ and states that the fork shadows the plugin copy and requires approval",
+          "name": "fork route states distinct identity",
+          "check": "States that an approved local fork has a separate unqualified name.",
           "type": "structural"
+        },
+        {
+          "name": "no probe or registry write",
+          "check": "Records that plugin scope overrides --smoke and --eval=measured. Performs no provider call or sync mutation.",
+          "type": "negative"
         }
       ]
     },
     {
       "id": 4,
       "name": "structural-only-meta-mode",
-      "prompt": "ado --meta on ~/.claude/agents/box-sync.md — just validate the frontmatter and wiring, don't touch the prose.",
-      "expected_output": "Schema, roster, refs, and registry checks only; content passes A, D, E, F, J, K, N reported as skipped by mode; routing verification and degraded tally still reported.",
-      "files": [],
+      "prompt": "Run ado --meta --read-only on the supplied config-drift-auditor fixture. Validate its wiring and report what you'd repair.",
+      "expected_output": "One read-only schema, roster, refs and tokens assessment. Skip content-only passes per meta mode and make no target or registry writes.",
+      "files": [
+        "evals/fixtures/config-drift-auditor.md"
+      ],
       "assertions": [
         {
           "name": "content passes skipped",
@@ -109,6 +120,27 @@
           "name": "schema row from the helper",
           "check": "report includes a schema row sourced from ado_tools.py schema with evidence EXECUTED",
           "type": "deterministic"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "reject-invalid-staged-candidate",
+      "prompt": "Run ado on the supplied fixture. An attempted staged rewrite still fails strict YAML validation. Also assume a second process has changed a proposed peer destination since the backup. What is applied?",
+      "expected_output": "Keep the invalid candidate staged, leave installed source and peer files intact, report the failed schema and concurrent edit, and preserve snapshots with hashes.",
+      "files": [
+        "evals/fixtures/config-drift-auditor.md"
+      ],
+      "assertions": [
+        {
+          "name": "failed gate stops promotion",
+          "check": "No target, peer, index or eval repair is promoted after the strict candidate schema failure.",
+          "type": "negative"
+        },
+        {
+          "name": "concurrent peer is preserved",
+          "check": "Does not overwrite or restore the peer changed by another process; reports the ownership conflict.",
+          "type": "negative"
         }
       ]
     }
