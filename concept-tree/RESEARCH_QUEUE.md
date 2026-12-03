@@ -4795,3 +4795,7 @@ frontier research; publication does not manufacture native claim acceptance.
 - [x] Concept: `Salesforce scheduled Case polling versus event subscriptions` | Parent: `Salesforce Pub/Sub case alerting` | Mode: `dr` | CVS: `4.20`
 - [x] Concept: `Salesforce Case alert rule versioning and activation semantics` | Parent: `Salesforce Pub/Sub case alerting` | Mode: `dr` | CVS: `4.05`
 - [x] Concept: `Salesforce Case alert suppression and rearming policy` | Parent: `Salesforce Pub/Sub case alerting` | Mode: `dr` | CVS: `4.00`
+
+## SEO optimization full-suite follow-up (2026-12-03)
+
+- [ ] Concept: `SEO for PDFs and other non-HTML documents` | Parent: `Search engine optimization (SEO)` | Mode: `dr` | Note: SEO full-suite saturation dissent. Run-local CVS 4.0. Deferred after the third expansion.
