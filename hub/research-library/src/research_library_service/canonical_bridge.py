@@ -265,7 +265,7 @@ class CanonicalBridge:
             raise ValueError("Concept claims changed after canonical verification")
         # Claim IDs alone do not bind summaries, names, family or scope. A
         # supported old claim set cannot validate newly edited factual prose.
-        from .publication import export_document, family_binding
+        from .publication import export_document, family_binding, projection_ancestry
         current = export_document(self, concept)
         for field in ("summary", "disagreements", "open_questions"):
             if current.get(field) != document.get(field):
@@ -285,10 +285,14 @@ class CanonicalBridge:
             raise ValueError("Canonical run has not completed")
         if manifest.get("cohort_completion_assessment") != concept.get("scope_assessment"):
             raise ValueError("Canonical commissioned scope does not match the current revision")
-        if (manifest.get("parent_concept") != family_binding(self, concept)["parent_name"]
-                or manifest.get("research_library_managed", {}).get("family_sha256") != digest(
-                    family_binding(self, concept))):
+        family = family_binding(self, concept)
+        managed = manifest.get("research_library_managed", {})
+        if (manifest.get("parent_concept") != family["parent_name"]
+                or managed.get("family_sha256") != digest(family)):
             raise ValueError("Canonical family proof does not match this exact concept version")
+        if ("projection_ancestry" in managed
+                and managed["projection_ancestry"] != projection_ancestry(self, concept)):
+            raise ValueError("Canonical projection ancestry changed after verification")
         shared.verify_current_gate(manifest)
         gate = load_module(self.repo / "scripts/research_gate.py", "mongodb_completion_gate")
         gate.verify_completion_scope(manifest)

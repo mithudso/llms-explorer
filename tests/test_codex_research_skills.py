@@ -759,6 +759,32 @@ class ResearchFlowTests(unittest.TestCase):
             artifacts.resolve_parent(nodes, "Unknown", [])
         self.assertEqual(nodes, before)
 
+    def test_mongo_parent_projection_uses_authoritative_ancestors_without_promoting_drafts(self):
+        self.research()
+        self.artifact_targets()
+        self.render()
+        manifest = self.shared.load_manifest("publication")
+        manifest["parent_concept"] = "Mongo draft"
+        manifest["research_library_managed"] = {"projection_ancestry": [
+            {"id": "c:draft", "name": "Mongo draft"},
+            {"id": "c:root", "name": "Mongo root"},
+        ]}
+        self.shared.save_manifest(manifest)
+        for root in (self.hub, self.repo):
+            path = root / "concept-tree/tree.json"
+            nodes = json.loads(path.read_text())
+            nodes[0]["childConcepts"] = []
+            if root == self.hub:
+                nodes[0]["canonicalConceptId"] = "c:root"
+            path.write_text(json.dumps(nodes))
+        self.invoke("finish", "publication", "--status", "COMPLETED")
+        for root, expected in ((self.hub, f"Existing {self.hub.name}"), (self.repo, None)):
+            nodes = json.loads((root / "concept-tree/tree.json").read_text())
+            published = next(node for node in nodes if node["concept"] == manifest["topic"])
+            self.assertEqual(published["parentConcept"], expected)
+            self.assertFalse(any(node["concept"] in {"Mongo draft", "Mongo root"} for node in nodes))
+        self.assertEqual(self.shared.load_manifest("publication")["parent_concept"], "Mongo draft")
+
     def test_export_failure_leaves_finish_retryable(self):
         self.research()
         self.render()
