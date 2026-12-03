@@ -173,6 +173,13 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported reasoning effort"):
             adapter.build_command("codex", "sonnet", "ultra", Path("/r"), Path("/research"), Path("/o"))
 
+    def test_astra_analysis_model_reaches_codex_with_high_effort(self):
+        command = adapter.build_command(
+            "codex", "gpt-6.2-astra", "high", Path("/run"), Path("/research"), Path("/output"),
+        )
+        self.assertEqual(command[command.index("--model") + 1], "gpt-6.2-astra")
+        self.assertIn('model_reasoning_effort="high"', command)
+
     def test_command_is_isolated_and_tool_free_merge_disables_tools(self):
         command = adapter.build_command("codex", "sonnet", "max", Path("/run"), Path("/research"), Path("/output"), tool_free=True)
         self.assertEqual(command[:2], ["codex", "exec"])
@@ -441,6 +448,9 @@ class AdapterTests(unittest.TestCase):
             overridden = invoke("research", "adapter-smoke", "--model", "gpt-6-astra", "--effort", "max", "--dry-run")
             self.assertEqual(overridden["probe"]["model"], "gpt-6-astra")
             self.assertEqual(overridden["probe"]["effort"], "max")
+            astra = invoke("research", "adapter-smoke", "--model", "gpt-6.2-astra", "--effort", "high", "--dry-run")
+            self.assertEqual((astra["model"], astra["effort"]), ("gpt-6.2-astra", "high"))
+            self.assertEqual((astra["probe"]["model"], astra["probe"]["effort"]), ("gpt-6.2-astra", "high"))
             deep = invoke("research", "adapter-smoke", "--lane", "deep", "--passes", "2", "--dry-run")
             self.assertEqual(deep["passes"], 2)
             self.assertEqual((deep["model"], deep["effort"]), ("gpt-6.1-sol", "medium"))
