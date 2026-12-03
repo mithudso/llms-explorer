@@ -54,6 +54,30 @@ def resolve_parent(nodes: list[dict], requested: str | None, queue_rows: list[di
     return known[current.casefold()]
 
 
+def resolve_mongo_parent(nodes: list[dict], ancestors: list[dict]) -> str | None:
+    """Match the nearest projected Mongo ancestor without inserting draft nodes."""
+    by_id = {node.get("canonicalConceptId"): node["concept"] for node in nodes}
+    by_name = {}
+    for node in nodes:
+        for name in [node["concept"], *node.get("aliases", [])]:
+            by_name.setdefault(name.casefold(), []).append(node)
+    for ancestor in ancestors:
+        identity = ancestor["id"]
+        if identity in by_id:
+            return by_id[identity]
+        matches = {
+            node["concept"] for node in by_name.get(ancestor["name"].casefold(), [])
+            if node.get("canonicalConceptId") in (None, identity)
+        }
+        if len(matches) > 1:
+            raise ValueError(f"Mongo projection ancestry is ambiguous: {ancestor['name']}")
+        if matches:
+            return matches.pop()
+    # The trusted lineage reached an explicit Mongo root, and every ancestor
+    # is still absent from this legacy tree. Project the child at this root.
+    return None
+
+
 def load_module(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
@@ -334,6 +358,8 @@ def _finalize_artifacts(shared, manifest: dict, claims: dict[str, dict], status:
     for doc in claims.values():
         by_name.setdefault(doc["concept"], []).append(doc)
     cohort_parent = manifest.get("cohort_parent")
+    managed = manifest.get("research_library_managed", {})
+    mongo_ancestry = managed.get("projection_ancestry")
     documents = (by_name if cohort_parent else
                  {topic: list(claims.values()),
                   **{name: docs for name, docs in by_name.items() if name != topic}})
@@ -372,7 +398,10 @@ def _finalize_artifacts(shared, manifest: dict, claims: dict[str, dict], status:
                     manifest.get("cohort_parents", {}).get(name) or cohort_parent
                     or (manifest.get("parent_concept") if name == topic else topic))
                 if name not in existing:
-                    parent = resolve_parent(after, parent, queue_rows)
+                    if name == topic and mongo_ancestry is not None:
+                        parent = resolve_mongo_parent(after, mongo_ancestry)
+                    else:
+                        parent = resolve_parent(after, parent, queue_rows)
                 skill_id = manifest.get("skill_id") or manifest["slug"]
                 if manifest.get("kind") == "spoke" and manifest.get("hub"):
                     skill_id = f"{manifest['hub']}/references/{skill_id}.md"

@@ -66,6 +66,23 @@ def family_binding(bridge, concept):
             **{field: sorted(concept.get(field, [])) for field in fields}}
 
 
+def projection_ancestry(bridge, concept):
+    """Freeze Mongo's parent chain through its explicit root for legacy projection."""
+    lineage = []
+    seen = {concept["_id"]}
+    parent_id = concept.get("parent_id")
+    while parent_id:
+        if parent_id in seen:
+            raise ValueError("Publication parent ancestry has a cycle")
+        seen.add(parent_id)
+        parent = bridge.store.concept_get(parent_id)
+        if parent.get("deleted"):
+            raise ValueError("Publication parent ancestry contains an archived concept")
+        lineage.append({"id": parent["_id"], "name": parent["name"]})
+        parent_id = parent.get("parent_id")
+    return lineage
+
+
 def archive_sources(bridge, document, directory):
     """Copy exact pinned bodies into the private, immutable provenance archive."""
     provenance = load_module(bridge.repo / "scripts/research_provenance.py",
@@ -179,6 +196,7 @@ def run_job(bridge, store, job_id):
                 raise Conflict("Publication input revision changed")
             document = export_document(bridge, concept)
             family = family_binding(bridge, concept)
+            ancestors = projection_ancestry(bridge, concept)
             archive = PublicationArchive(bridge, store, job)
             archive.restore()
             archive.restore_previous()
@@ -191,7 +209,8 @@ def run_job(bridge, store, job_id):
                 current = store.concept_get(concept["_id"])
                 if (current["revision"] != job["input_revision"]
                         or export_document(bridge, current) != document
-                        or family_binding(bridge, current) != family):
+                        or family_binding(bridge, current) != family
+                        or projection_ancestry(bridge, current) != ancestors):
                     raise Conflict("Publication input or related source/family binding changed")
             shared._research_library_lease_checkpoint = checkpoint
             errors = shared.validate_claims(document)
@@ -214,11 +233,11 @@ def run_job(bridge, store, job_id):
                 manifest["concepts"] = [{"name": concept["name"], "slug": concept["slug"],
                                           "status": "pending"}]
                 manifest["research_library_managed"] = {"concept_id": concept["_id"], "job_id": job_id,
-                                                        "family_sha256": digest(family)}
+                                                        "family_sha256": digest(family),
+                                                        "projection_ancestry": ancestors}
                 manifest["cohort_completion_assessment"] = concept["scope_assessment"]
                 manifest["aliases"] = concept.get("aliases", [])
-                manifest["parent_concept"] = (store.concept_get(concept["parent_id"])["name"]
-                    if concept.get("parent_id") else None)
+                manifest["parent_concept"] = family["parent_name"]
                 shared.save_manifest(manifest)
             atomic(directory / "claims.json", document)
             recorded = shared.record_claims(run_slug, str(directory / "claims.json"), concept["name"])

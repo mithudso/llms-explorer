@@ -52,6 +52,21 @@ def archive_inputs(fixture):
     return archive
 
 
+def test_projection_ancestry_keeps_draft_parents_and_rejects_cycles():
+    parent = {"_id": "draft", "name": "Draft", "parent_id": "root", "state": "draft"}
+    root = {"_id": "root", "name": "Root", "parent_id": None, "state": "incomplete"}
+    concept = {"_id": "child", "parent_id": "draft"}
+    bridge = SimpleNamespace(store=SimpleNamespace(concept_get={
+        row["_id"]: row for row in (parent, root)
+    }.__getitem__))
+    assert publication.projection_ancestry(bridge, concept) == [
+        {"id": "draft", "name": "Draft"}, {"id": "root", "name": "Root"},
+    ]
+    root["parent_id"] = "child"
+    with pytest.raises(ValueError, match="cycle"):
+        publication.projection_ancestry(bridge, concept)
+
+
 def manifest(archive):
     value = {"slug": archive.job["run_slug"], "research_library_managed": {
         "concept_id": archive.job["concept_id"], "job_id": archive.job["_id"]},
