@@ -1,5 +1,6 @@
 import pytest
 
+from research_library_service.models import RetryableTransactionConflict
 from research_library_service.service import Service, public_error, validate_arguments
 
 
@@ -119,3 +120,8 @@ def test_backend_driver_error_is_never_echoed():
     credential = "mongodb://secret-user:private-password@private-host/"
     for cls in [RuntimeError, ValueError, KeyError]:
         assert credential not in public_error(cls(credential))
+
+
+def test_public_error_preserves_transaction_retry_message():
+    reason = "Concurrent research transaction conflict; retry with the same request ID"
+    assert public_error(RetryableTransactionConflict(reason)) == reason

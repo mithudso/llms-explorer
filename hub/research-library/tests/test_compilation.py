@@ -7,7 +7,12 @@ from test_store_core import Database, evidence_fixture
 
 import research_library_service.compilation as module
 from research_library_service.compilation import COMPILER, SCHEMA, ResearchCompiler
-from research_library_service.models import Conflict, LeaseConflict, digest
+from research_library_service.models import (
+    Conflict,
+    LeaseConflict,
+    RetryableTransactionConflict,
+    digest,
+)
 from research_library_service.runs import ResearchRunStore
 from research_library_service.store import LibraryStore
 
@@ -337,6 +342,29 @@ def test_partial_archive_failure_resumes_without_duplicate_versions_or_heads(set
     assert runs.artifacts.count_documents({}) == len(resumed["artifacts"])
     assert runs.run_versions.count_documents({}) == len(resumed["artifacts"]) + 1
     assert resumed["artifacts"][:3] == partial["artifacts"]
+
+
+def test_archive_compile_retries_exact_write_after_unknown_commit(setup, monkeypatch):
+    store, runs, _, _ = setup
+    doc = qualified(store)
+    real = runs._archive_artifact
+    first, waits = [], []
+
+    def lose_first_acknowledgment(*args, **kwargs):
+        result = real(*args, **kwargs)
+        if len(first) < 2:
+            first.append((args, kwargs["request_id"], result["artifact"]["_id"]))
+            if len(first) == 1:
+                raise RetryableTransactionConflict("unknown transaction commit result")
+        return result
+
+    monkeypatch.setattr(runs, "_archive_artifact", lose_first_acknowledgment)
+    monkeypatch.setattr("research_library_service.publication_archive.time.sleep", waits.append)
+    result = compile_(setup, [doc])
+    assert result["status"] == "compiled"
+    assert len(first) == 2 and first[0] == first[1]
+    assert len(waits) == 1
+    assert runs.artifacts.count_documents({}) == len(result["artifacts"])
 
 
 def test_partitioning_retains_full_utf8_union_and_explicit_markers(setup, monkeypatch):

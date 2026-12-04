@@ -39,7 +39,8 @@ def public_error(exc: Exception) -> str:
     if isinstance(exc, KeyError):
         return "No such managed research library record"
     if (type(exc).__module__.startswith("research_library_service")
-            and type(exc).__name__ in {"Conflict", "LeaseConflict", "OwnershipError"}):
+            and type(exc).__name__ in {
+                "Conflict", "LeaseConflict", "OwnershipError", "RetryableTransactionConflict"}):
         return str(exc)[:500]
     if isinstance(exc, (ValueError, TypeError)):
         return "Invalid research library request or unsupported operation"
