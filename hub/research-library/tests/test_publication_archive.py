@@ -12,9 +12,14 @@ import pytest
 from test_canonical_bridge import draft
 from test_store_core import Database
 
-from research_library_service import canonical_bridge, publication
+from research_library_service import canonical_bridge, publication, publication_archive
 from research_library_service.canonical_bridge import CanonicalBridge, atomic, load_module
-from research_library_service.models import MANAGED_BY, Conflict, digest
+from research_library_service.models import (
+    MANAGED_BY,
+    Conflict,
+    RetryableTransactionConflict,
+    digest,
+)
 from research_library_service.publication_archive import (
     PACK_FILES,
     ArchiveIncomplete,
@@ -90,6 +95,53 @@ def test_archive_run_is_per_job_idempotent_and_publication_status_is_read_only(f
     assert bridge.publication_status(store, job["_id"])["archive_run_id"] == first.run_id
     assert before == list(store.database.raw[store.prefix + "publications"].find())
     assert "lease_token" not in json.dumps(list(first.runs.runs.find()))
+
+
+@pytest.mark.parametrize("kind", ["publication-file", "publication-inventory"])
+def test_archive_replays_the_same_request_after_transient_commit_conflict(fixture, monkeypatch, kind):
+    bridge, store, _, _, job = fixture
+    jobs = bridge._jobs(store)
+    jobs.update_one({"_id": job["_id"]}, {"$set": {"archive_error_type": "Conflict"}})
+    original = ResearchRunStore._archive_artifact
+    attempts, waits = [], []
+
+    def fail_after_commit(runs, run_id, name, actual_kind, body, **kwargs):
+        result = original(runs, run_id, name, actual_kind, body, **kwargs)
+        if actual_kind == kind and len(attempts) < 2:
+            attempts.append((run_id, name, body, kwargs, result["artifact"]["_id"]))
+            if len(attempts) == 1:
+                raise RetryableTransactionConflict("unknown transaction commit result")
+        return result
+
+    monkeypatch.setattr(ResearchRunStore, "_archive_artifact", fail_after_commit)
+    monkeypatch.setattr(publication_archive.time, "sleep", waits.append)
+    archive = archive_inputs(fixture)
+    current = jobs.find_one({"_id": job["_id"]})
+
+    assert len(attempts) == 2 and attempts[0] == attempts[1]
+    assert len(waits) == 1
+    assert current["archive_status"] == "complete"
+    assert "archive_error_type" not in current
+    assert archive.runs.artifacts.count_documents({"_id": attempts[0][-1]}) == 1
+
+
+def test_archive_retry_stops_on_persistent_contention_and_ignores_other_conflicts(monkeypatch):
+    waits = []
+    monkeypatch.setattr(publication_archive.time, "sleep", waits.append)
+
+    def fail(error, request_id):
+        assert request_id == "unchanged-request"
+        raise error
+
+    with pytest.raises(RetryableTransactionConflict):
+        publication_archive._retry_archive_write(fail, RetryableTransactionConflict("busy"),
+                                                 request_id="unchanged-request")
+    assert len(waits) == 6
+    waits.clear()
+    with pytest.raises(Conflict, match="ownership changed"):
+        publication_archive._retry_archive_write(fail, Conflict("ownership changed"),
+                                                 request_id="unchanged-request")
+    assert not waits
 
 
 def test_database_alone_restores_inputs_gate_evidence_and_exact_unicode_without_secrets(fixture):
