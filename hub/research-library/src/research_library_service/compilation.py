@@ -22,6 +22,7 @@ from .models import (
     text,
 )
 from .publication import CLAIM_FIELDS, pending_family
+from .publication_archive import _retry_archive_write
 from .runs import MAX_ARTIFACT_BYTES, _identity
 
 SCHEMA = "research-compilation/v1"
@@ -364,7 +365,7 @@ class ResearchCompiler:
                     "previous_family": prior, "members": members,
                     "coverage_sha256": digest(coverage), "generated": self.store._date()[:10]}
 
-        plan = self.store._mutate("research_compile_start", payload, actor, start_id, start)
+        plan = _retry_archive_write(self.store._mutate, "research_compile_start", payload, actor, start_id, start)
         cursor, archived = expected_revision, []
         requested_pins = plan["pins"]
         exclusions = copy.deepcopy(plan["excluded"])
@@ -389,7 +390,7 @@ class ResearchCompiler:
                         or manifest["trusted_provenance"] != provenance):
                     raise Conflict("Compilation recovery artifact is inconsistent")
             else:
-                saved = self.runs._archive_artifact(rid, name, kind, body,
+                saved = _retry_archive_write(self.runs._archive_artifact, rid, name, kind, body,
                     provenance=provenance, expected_revision=cursor, lease_token=lease_token,
                     lease_owner=owner, request_id=marker, actor=actor, precondition=current_guard)
             cursor = saved["run"]["revision"]
@@ -519,7 +520,7 @@ class ResearchCompiler:
                         "skill_phases": {"audit": "pending", "registry": "pending",
                                          "installation": "pending"},
                         "full_suite_complete": False}
-            result = self.store._mutate("research_compile_result", {"input_sha256": digest(payload)},
+            result = _retry_archive_write(self.store._mutate, "research_compile_result", {"input_sha256": digest(payload)},
                                         actor, result_id, finish)
             return {**result, "request_id": request_id}
         except (KeyError, ValueError):
