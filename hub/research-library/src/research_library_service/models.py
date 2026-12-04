@@ -24,6 +24,10 @@ class Conflict(ValueError):
     """A current revision or idempotency precondition failed."""
 
 
+class RetryableTransactionConflict(Conflict):
+    """The transaction outcome requires a replay of the same request."""
+
+
 class LeaseConflict(Conflict):
     """A live reservation or research lease blocks this operation."""
 

@@ -11,9 +11,10 @@ import os
 import re
 import secrets
 import threading
+import time
 from pathlib import PurePosixPath
 
-from .models import MANAGED_BY, Conflict, digest
+from .models import MANAGED_BY, Conflict, RetryableTransactionConflict, digest
 from .runs import MAX_ARTIFACT_BYTES, ResearchRunStore
 
 SCHEMA = "publication-archive/v1"
@@ -32,6 +33,16 @@ TELEMETRY_FIELDS = {"name", "model", "effort", "started", "finished", "transport
 
 class ArchiveIncomplete(Conflict):
     """The publisher cannot prove that its durable archive is complete."""
+
+
+def _retry_archive_write(write, *args, **kwargs):
+    # Freeze the request ID and payload across retries, including an unknown commit.
+    for delay in (0.5, 1, 2, 4, 8, 8):
+        try:
+            return write(*args, **kwargs)
+        except RetryableTransactionConflict:
+            time.sleep(delay + secrets.randbelow(251) / 1_000)
+    return write(*args, **kwargs)
 
 
 def _json(value):
@@ -137,7 +148,8 @@ class PublicationArchive:
         if job.get("archive_run_id"):
             self.run_id = job["archive_run_id"]
         else:
-            result = self.runs.run_create("dr", "Canonical publication " + job["concept_id"],
+            result = _retry_archive_write(
+                self.runs.run_create, "dr", "Canonical publication " + job["concept_id"],
                 "Archive the fixed publisher's exact inputs, gate attempts and generated outputs.",
                 "trusted-publisher", options={"purpose": "publication-archive"}, scope=self.binding,
                 actor="trusted-publisher", request_id=job["_id"] + "-archive-run")
@@ -169,7 +181,7 @@ class PublicationArchive:
             return self.cached[cache_key]
         metadata = {"schema": SCHEMA, **self.binding, "location": location,
                     "relative_path": relative, "content_sha256": sha}
-        saved = self.runs._archive_artifact(self.run_id,
+        saved = _retry_archive_write(self.runs._archive_artifact, self.run_id,
             "publication-" + digest([location, relative]), kind, body,
             provenance=self.provenance, metadata=metadata, owner="trusted-publisher",
             actor="trusted-publisher", request_id=self.job["_id"] + "-archive-" +
@@ -319,13 +331,15 @@ class PublicationArchive:
                 if len(records) > MAX_FILES:
                     raise ArchiveIncomplete("Publication archive exceeds its file count limit")
                 index = {"schema": SCHEMA, **self.binding, "phase": phase, "files": records}
-                saved = self.runs._archive_artifact(self.run_id, "publication-inventory",
+                saved = _retry_archive_write(
+                    self.runs._archive_artifact, self.run_id, "publication-inventory",
                     "publication-inventory", _json(index), provenance=self.provenance,
                     metadata={"schema": SCHEMA, **self.binding}, owner="trusted-publisher",
                     actor="trusted-publisher", request_id=self.job["_id"] + "-inventory-" + digest(index))
                 self.jobs.update_one({"_id": self.job["_id"], "managed_by": MANAGED_BY}, {"$set": {
                     "archive_status": "complete", "archive_phase": phase,
-                    "archive_manifest_id": saved["artifact"]["_id"]}})
+                    "archive_manifest_id": saved["artifact"]["_id"]},
+                    "$unset": {"archive_error_type": ""}})
                 return saved["artifact"]["_id"]
             except Exception as error:
                 self.jobs.update_one({"_id": self.job["_id"], "managed_by": MANAGED_BY}, {"$set": {

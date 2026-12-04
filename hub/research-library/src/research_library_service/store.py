@@ -23,6 +23,7 @@ from .models import (
     Conflict,
     LeaseConflict,
     OwnershipError,
+    RetryableTransactionConflict,
     canonical,
     checked_url,
     concept_id,
@@ -154,7 +155,8 @@ class LibraryStore:
         started = time.monotonic()
         for attempt in range(TX_MAX_ATTEMPTS):
             if attempt and time.monotonic() - started >= TX_RETRY_SECONDS:
-                raise Conflict("Concurrent research transaction conflict; retry with the same request ID")
+                raise RetryableTransactionConflict(
+                    "Concurrent research transaction conflict; retry with the same request ID")
             try:
                 with self.database.client.start_session() as session:
                     token = self._evidence_context.set({"session": session, "entries": {}, "bytes": 0})
@@ -185,7 +187,8 @@ class LibraryStore:
                     raise
                 remaining = TX_RETRY_SECONDS - (time.monotonic() - started)
                 if attempt == TX_MAX_ATTEMPTS - 1 or remaining <= 0:
-                    raise Conflict("Concurrent research transaction conflict; retry with the same request ID") from None
+                    raise RetryableTransactionConflict(
+                        "Concurrent research transaction conflict; retry with the same request ID") from None
                 delay = min(remaining, min(0.025 * 2 ** attempt, 0.5)
                             + secrets.randbelow(26) / 1000)
                 time.sleep(delay)
