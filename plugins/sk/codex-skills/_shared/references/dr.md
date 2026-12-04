@@ -22,12 +22,10 @@ These are bounded research-run sizes, not a cap on an entire CFE family or queue
 Split larger authorized queues and process every subgroup unless the user sets
 an explicit budget. Saturate reserves about 20% of queries for disconfirmation.
 
-Codex research, scout, merge and scope-check default to `gpt-6.1-sol` at `medium`.
-Claude research wrappers preserve their current Sonnet defaults. Preserve explicit
-model/effort overrides and save actual enforced settings, rather than claiming
-frontmatter switches an existing session. The trusted server's independent gate
-uses its configured maintained judge. Do not choose a cheaper scout by assuming
-an obsolete model mapping or capability.
+Use the [models by stage](mongo-protocol.md#models-by-stage). Initial seeding
+and an analysis probe are separate jobs. The analysis probe can supply the final
+claims, so it uses the analysis model even when it also explores source gaps.
+The existing Codex merge and scope-check route uses GPT-6.1 Sol medium.
 
 ## Execute
 

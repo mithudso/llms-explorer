@@ -93,6 +93,7 @@ def test_exported_client_roots_contain_all_references_and_exact_aliases(bundle):
     for client in ("claude", "codex"):
         manifest = json.loads((bundle / f"plugins/sk/.{client}-plugin/plugin.json").read_text())
         assert manifest["name"] == "sk"
+        assert manifest["version"] == contract.VERSION
         assert manifest["skills"] == f"./{client}-skills/"
         root = bundle / "plugins/sk" / f"{client}-skills"
         files = {path.relative_to(root).as_posix(): path.read_bytes()

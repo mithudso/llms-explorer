@@ -35,6 +35,27 @@ stale sweep when required. Follow every `next_after` cursor until it is empty.
 Frontier re-expansion and pre-dispatch checks recheck only affected candidates.
 An unavailable channel is a recorded dedup gap, not evidence of novelty.
 
+## Models by stage
+
+For new dispatches use these defaults when the harness can select the exact
+model and reasoning effort. Apply the model settings to the worker, not just
+to this guide's frontmatter.
+
+| Stage | Model ID | Reasoning effort |
+| --- | --- | --- |
+| Source scouting, initial seeding, and frontier discovery | `gpt-6.1-terra` | `medium` |
+| Optional independent second scout | `gpt-6-luna` | `low` |
+| Analysis and any adaptive probe that can produce final claims | `gpt-6.2-astra` | `high` |
+| Quote binding and evidence repair | `gpt-6.1-terra` | `low` |
+| Trusted independent semantic verification | `gpt-6.1-sol` | `medium` |
+
+Scout results remain leads. Use Luna only when an additional scout would help
+fill a material source gap. Keep the trusted gate on the server; client model
+selection cannot set its judge or qualify a claim. Preserve explicit overrides
+for client dispatches and reuse accepted work on resume. Record the actual
+model and effort in the attempt, and report any fallback if the harness lacks
+stage-level selection.
+
 ## Durable run and fenced writes
 
 `research_run_create(mode, subject, prompt, owner, options, scope, request_id)`

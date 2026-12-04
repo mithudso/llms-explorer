@@ -1,5 +1,16 @@
 # External research and trusted completion
 
+## Models by stage
+
+When the harness can select an exact worker model and effort, use GPT-6.1 Terra
+(`gpt-6.1-terra`) at medium for initial seeding, source scouting and frontier
+discovery. Use GPT-6 Luna (`gpt-6-luna`) at low for an optional independent
+second scout. Run analysis, including a probe that can supply final claims, on
+GPT-6.2 Astra (`gpt-6.2-astra`) at high. Use GPT-6.1 Terra at low for quote
+binding and repair. Trusted independent semantic verification runs on the server
+with GPT-6.1 Sol (`gpt-6.1-sol`) at medium. Record the actual client settings or
+any fallback in the attempt and preserve accepted work on resume.
+
 ## Keep the research method while changing the backend
 
 MongoDB supplies shared discovery, drafts, sources, and coordination. It does

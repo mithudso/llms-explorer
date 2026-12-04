@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-MODELS = ("gpt-6.1-sol", "gpt-6-astra", "gpt-6-luna", "gpt-6.2-astra")
+MODELS = ("gpt-6.1-sol", "gpt-6-astra", "gpt-6-luna", "gpt-6.2-astra", "gpt-6.1-terra")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 MODEL_ALIASES = {"sonnet": MODELS[0], "opus": MODELS[1], "fable": MODELS[1], "haiku": MODELS[2]}
 DEFAULT_RESEARCH_MODEL = "gpt-6.1-sol"
