@@ -5,8 +5,8 @@ description: Research a named topic with external primary sources and persist ev
   expertise, and refresh of existing concepts. Use concept-family-explorer for breadth
   and rabbithole for repeated depth.
 metadata:
-  version: 1.0.1
-  delta: Keep commissioned prompts and continuation in MongoDB
+  version: 1.0.2
+  delta: Apply benchmarked model and effort defaults by research stage
 ---
 
 # Deep research through the shared library
@@ -43,8 +43,8 @@ local scripts, run folders, trees, or copied skill corpora are not prerequisites
    further gap-focused pass when missing mechanisms or source floors justify it.
    Saturate is explicit, capped at fifteen concepts with three or more independent
    origins, and stops after two empty query rounds once source floors are met.
-   Keep the established Sol/medium research defaults where available unless the
-   user selected another model. Count evidence, not repeated wording or URLs.
+   Apply the stage defaults in the research method for new dispatches. Honor
+   explicit overrides and record the actual models and efforts.
 5. Use `research_concept_create` only for a distinct identity. Acquire all affected
    concept leases, reread revisions, and renew before expiry. Store exact readable
    source text with `research_source_put`; add atomic claims with

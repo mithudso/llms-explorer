@@ -1,5 +1,11 @@
 # Prompts Log
 
+## Prompt v162 — 2026-12-04 research skill routing
+
+> Set the research skills to use the models and effort levels recommended.
+
+Delta from prompt v161 to v162.
+
 ## Prompt v161 — 2026-11-19 website operations and discovery
 
 Run the deep prompt optimizer and execute the result for llmsx.org and its alias llms-explorer.com, netdnsmonitor.com, oraclebot.io, morelube.com, and skaas.io. Upsert private Grafana monitoring at https://ops.llmsx.org, covering infrastructure, visitors, purchase and cash flow alerts, AdSense, Cloudflare findings, Stripe changes, and incoming domain email. Verify forwarding to the owner-specified private Gmail destination. Run the deep SEO optimizer for each property. Create or verify a full public sitemap, llms.txt, and llms-full.txt. Record site-specific launch gaps and complete authorized fixes. Report remaining improvements and automation.

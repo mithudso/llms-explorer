@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.207 — 2026-12-04 research skill routing
+
+The Mongo-native SK skill modes use Terra medium for scouting and seeding, optional Luna low for a second scout, Astra high for analysis and Terra low for quote binding. The trusted claim gate uses Sol medium. The shared Codex adapter accepts the Terra model ID for the standalone binder. Build and verify the SK kit, then compare the loaded Codex and Claude package versions against its manifest. Delta from memory v0.22.206 to v0.22.207. Prompt v162.
+
 ## v0.22.206 — 2026-11-19 public advertising configuration monitor
 
 The private business dashboard reads each current ads.txt response and checks for a Google seller declaration without publishing publisher IDs. Its provider status keeps failed reads unavailable. AdSense review and earnings still use their own account grant. Delta from memory v0.22.205 to v0.22.206. Prompt v161. TASK-1518.

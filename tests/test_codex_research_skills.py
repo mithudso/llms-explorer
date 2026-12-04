@@ -173,6 +173,13 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported reasoning effort"):
             adapter.build_command("codex", "sonnet", "ultra", Path("/r"), Path("/research"), Path("/o"))
 
+    def test_terra_quote_binding_model_reaches_codex_with_low_effort(self):
+        command = adapter.build_command(
+            "codex", "gpt-6.1-terra", "low", Path("/run"), Path("/research"), Path("/output"),
+        )
+        self.assertEqual(command[command.index("--model") + 1], "gpt-6.1-terra")
+        self.assertIn('model_reasoning_effort="low"', command)
+
     def test_astra_analysis_model_reaches_codex_with_high_effort(self):
         command = adapter.build_command(
             "codex", "gpt-6.2-astra", "high", Path("/run"), Path("/research"), Path("/output"),
