@@ -7,8 +7,13 @@ from test_store_core import Database, evidence_fixture
 
 from research_library_service import canonical_bridge as module
 from research_library_service.canonical_bridge import CanonicalBridge, clean_provider_environment
-from research_library_service.models import Conflict, LeaseConflict
-from research_library_service.publication import archive_sources, export_document, run_job
+from research_library_service.models import Conflict, LeaseConflict, digest
+from research_library_service.publication import (
+    archive_sources,
+    export_document,
+    projection_ancestry,
+    run_job,
+)
 from research_library_service.store import LibraryStore
 
 REPO = Path(__file__).resolve().parents[3]
@@ -24,6 +29,52 @@ def bridge(tmp_path):
                          completion_verifier=value.completion_verifier)
     value.bind_store(store)
     return value
+
+
+def test_verified_parent_ids_preserve_native_ancestry_and_bind_the_exact_archived_document(bridge, monkeypatch):
+    projected = "concept:" + digest("curated-title")
+    other = "concept:" + digest("unrelated-member")
+    run = "managed-parent"
+    documents = {
+        "native-slug": {"concept": "Curated title", "recorded_concept_title": "Parent",
+                        "canonical_concept_id": projected, "claims": []},
+        "other": {"concept": "Other", "canonical_concept_id": other, "claims": []},
+    }
+    artifact = {"schema": "research-artifact/v1", "status": "COMPLETED", "run": run,
+                "assertion_contract_version": 4, "documents": documents,
+                "concept_ids": {"Curated title": projected, "Other": other}}
+    sha = digest(artifact)
+    artifact["artifact_sha256"] = sha
+    path = bridge.hub / "research" / run / "artifacts/canonical" / (sha + ".json")
+    parent = {"_id": "c:native-slug", "slug": "native-slug", "name": "Parent", "parent_id": "c:root",
+              "state": "complete", "qualification": "verified",
+              "completion": {"run_slug": run, "artifact_sha256": sha, "canonical_verified": True, "gate_contract": 4}}
+    root = {"_id": "c:root", "name": "Root", "state": "incomplete", "parent_id": None}
+    child = {"_id": "c:child", "parent_id": parent["_id"]}
+    monkeypatch.setattr(bridge.store, "concept_get", {p["_id"]: p for p in (parent, root)}.__getitem__)
+    restored = []
+    def restore(_bridge, subject, destination):
+        assert subject["_id"] == parent["_id"] and destination == path
+        restored.append(destination)
+        destination.parent.mkdir(parents=True)
+        destination.write_text(json.dumps(artifact))
+    monkeypatch.setattr("research_library_service.publication_archive.restore_completion", restore)
+    pins = {}
+    assert projection_ancestry(bridge, child, pins) == projection_ancestry(bridge, child)
+    assert pins == {parent["_id"]: projected}
+    assert restored == [path]
+    assert bridge.verified_projection_id(parent) == projected
+    with pytest.raises(ValueError, match="parent document"):
+        bridge.verified_projection_id({**parent, "slug": "other"})
+    path.write_text(json.dumps({**artifact, "status": "altered"}))
+    with pytest.raises(ValueError, match="hash mismatch"):
+        bridge.verified_projection_id(parent)
+    assert bridge.verified_projection_id({**parent, "state": "draft"}) is None
+    parent["completion"]["projected_concept_id"] = projected
+    assert bridge.verified_projection_id(parent) == projected
+    parent["completion"]["projected_concept_id"] = parent["_id"]
+    with pytest.raises(ValueError, match="projected concept ID"):
+        bridge.verified_projection_id(parent)
 
 
 def draft(bridge):

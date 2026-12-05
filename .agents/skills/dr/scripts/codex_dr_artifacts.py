@@ -54,7 +54,8 @@ def resolve_parent(nodes: list[dict], requested: str | None, queue_rows: list[di
     return known[current.casefold()]
 
 
-def resolve_mongo_parent(nodes: list[dict], ancestors: list[dict]) -> str | None:
+def resolve_mongo_parent(nodes: list[dict], ancestors: list[dict],
+                         projected_ids: dict[str, str] | None = None) -> str | None:
     """Resolve each projected ancestor by stable ID, then legacy title, then alias."""
     by_id: dict[str, set[str]] = {}
     legacy_titles: dict[str, set[str]] = {}
@@ -70,7 +71,11 @@ def resolve_mongo_parent(nodes: list[dict], ancestors: list[dict]) -> str | None
             legacy_aliases.setdefault(alias.casefold(), set()).add(title)
     for ancestor in ancestors:
         name = ancestor["name"].casefold()
-        matches = by_id.get(ancestor["id"]) or legacy_titles.get(name) or legacy_aliases.get(name)
+        native_id = ancestor["id"]
+        matches = by_id.get(native_id, set())
+        if projected_ids and native_id in projected_ids:
+            matches = matches | by_id.get(projected_ids[native_id], set())
+        matches = matches or legacy_titles.get(name) or legacy_aliases.get(name)
         if not matches:
             continue
         if len(matches) > 1:
@@ -402,7 +407,7 @@ def _finalize_artifacts(shared, manifest: dict, claims: dict[str, dict], status:
                     or (manifest.get("parent_concept") if name == topic else topic))
                 if name not in existing:
                     if name == topic and mongo_ancestry is not None:
-                        parent = resolve_mongo_parent(after, mongo_ancestry)
+                        parent = resolve_mongo_parent(after, mongo_ancestry, managed.get("projection_parent_ids"))
                     else:
                         parent = resolve_parent(after, parent, queue_rows)
                 skill_id = manifest.get("skill_id") or manifest["slug"]

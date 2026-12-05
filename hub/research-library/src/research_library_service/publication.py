@@ -66,7 +66,7 @@ def family_binding(bridge, concept):
             **{field: sorted(concept.get(field, [])) for field in fields}}
 
 
-def projection_ancestry(bridge, concept):
+def projection_ancestry(bridge, concept, projected_ids=None):
     """Freeze Mongo's parent chain through its explicit root for legacy projection."""
     lineage = []
     seen = {concept["_id"]}
@@ -79,6 +79,10 @@ def projection_ancestry(bridge, concept):
         if parent.get("deleted"):
             raise ValueError("Publication parent ancestry contains an archived concept")
         lineage.append({"id": parent["_id"], "name": parent["name"]})
+        if projected_ids is not None:
+            projected_id = bridge.verified_projection_id(parent)
+            if projected_id is not None:
+                projected_ids[parent_id] = projected_id
         parent_id = parent.get("parent_id")
     return lineage
 
@@ -196,7 +200,8 @@ def run_job(bridge, store, job_id):
                 raise Conflict("Publication input revision changed")
             document = export_document(bridge, concept)
             family = family_binding(bridge, concept)
-            ancestors = projection_ancestry(bridge, concept)
+            projected_ids = {}
+            ancestors = projection_ancestry(bridge, concept, projected_ids)
             archive = PublicationArchive(bridge, store, job)
             archive.restore()
             archive.restore_previous()
@@ -207,10 +212,12 @@ def run_job(bridge, store, job_id):
                     raise Conflict("Publication lease heartbeat failed")
                 renew()
                 current = store.concept_get(concept["_id"])
+                current_projected_ids = {}
                 if (current["revision"] != job["input_revision"]
                         or export_document(bridge, current) != document
                         or family_binding(bridge, current) != family
-                        or projection_ancestry(bridge, current) != ancestors):
+                        or projection_ancestry(bridge, current, current_projected_ids) != ancestors
+                        or current_projected_ids != projected_ids):
                     raise Conflict("Publication input or related source/family binding changed")
             shared._research_library_lease_checkpoint = checkpoint
             errors = shared.validate_claims(document)
@@ -234,7 +241,8 @@ def run_job(bridge, store, job_id):
                                           "status": "pending"}]
                 manifest["research_library_managed"] = {"concept_id": concept["_id"], "job_id": job_id,
                                                         "family_sha256": digest(family),
-                                                        "projection_ancestry": ancestors}
+                                                        "projection_ancestry": ancestors,
+                                                        "projection_parent_ids": projected_ids}
                 manifest["cohort_completion_assessment"] = concept["scope_assessment"]
                 manifest["aliases"] = concept.get("aliases", [])
                 manifest["parent_concept"] = family["parent_name"]

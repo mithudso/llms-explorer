@@ -179,6 +179,24 @@ class AdapterTests(unittest.TestCase):
             with self.subTest(level=level), self.assertRaisesRegex(ValueError, "ancestry is ambiguous"):
                 compiler.resolve_mongo_parent(nodes, [ancestor])
 
+    def test_mongo_parent_uses_only_verified_projected_ids_for_bound_nodes(self):
+        compiler = module_at("mongo_parent_verified_projection", REPO / "scripts/codex_dr_artifacts.py")
+        parent = {"id": "c:parent", "name": "Current title"}
+        farther = {"id": "c:farther", "name": "Farther"}
+        projected = "concept:" + "a" * 64
+        owner = {"concept": "Published title", "canonicalConceptId": projected}
+        alias = {"concept": "Another entry", "aliases": ["Current title"]}
+        nodes = [alias, owner, {"concept": "Farther"}]
+        self.assertEqual(compiler.resolve_mongo_parent(nodes, [parent, farther]), "Another entry")
+        self.assertEqual(compiler.resolve_mongo_parent(nodes, [parent, farther],
+                         {"c:parent": projected}), "Published title")
+        foreign = {"concept": "Current title", "canonicalConceptId": "concept:" + "b" * 64}
+        self.assertEqual(compiler.resolve_mongo_parent([foreign, nodes[-1]], [parent, farther],
+                         {"c:parent": projected}), "Farther")
+        collided = [owner, {"concept": "Other owner", "canonicalConceptId": "c:parent"}]
+        with self.assertRaisesRegex(ValueError, "ancestry is ambiguous"):
+            compiler.resolve_mongo_parent(collided, [parent], {"c:parent": projected})
+
     def test_leading_api_code_survives_legacy_markdown_sanitizer(self):
         def legacy(value):
             text = re.sub(r"<!--.*?-->", "", str(value), flags=re.DOTALL)
@@ -831,6 +849,32 @@ class ResearchFlowTests(unittest.TestCase):
             self.assertEqual(published["parentConcept"], expected)
             self.assertFalse(any(node["concept"] in {"Mongo draft", "Mongo root"} for node in nodes))
         self.assertEqual(self.shared.load_manifest("publication")["parent_concept"], "Mongo draft")
+
+    def test_mongo_finish_uses_the_verified_parent_document_id_in_each_tree(self):
+        self.research()
+        self.artifact_targets()
+        self.render()
+        manifest = self.shared.load_manifest("publication")
+        projected = "concept:" + "9" * 64
+        manifest["parent_concept"] = "Native parent"
+        manifest["research_library_managed"] = {
+            "projection_ancestry": [{"id": "c:native", "name": "Native parent"}],
+            "projection_parent_ids": {"c:native": projected},
+        }
+        self.shared.save_manifest(manifest)
+        for root in (self.hub, self.repo):
+            tree = root / "concept-tree/tree.json"
+            nodes = json.loads(tree.read_text())
+            nodes[0]["canonicalConceptId"] = projected
+            nodes[0]["childConcepts"] = []
+            tree.write_text(json.dumps(nodes))
+        self.invoke("finish", "publication", "--status", "COMPLETED")
+        for root in (self.hub, self.repo):
+            nodes = json.loads((root / "concept-tree/tree.json").read_text())
+            parent = next(node for node in nodes if node.get("canonicalConceptId") == projected)
+            child = next(node for node in nodes if node["concept"] == manifest["topic"])
+            self.assertEqual(child["parentConcept"], parent["concept"])
+            self.assertEqual(parent["childConcepts"].count(child["concept"]), 1)
 
     def test_export_failure_leaves_finish_retryable(self):
         self.research()
