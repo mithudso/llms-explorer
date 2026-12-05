@@ -149,6 +149,36 @@ class SyncTests(unittest.TestCase):
 
 
 class AdapterTests(unittest.TestCase):
+    def test_mongo_parent_uses_stable_id_then_exact_legacy_title_then_alias(self):
+        compiler = module_at("mongo_parent_precedence", REPO / "scripts/codex_dr_artifacts.py")
+        ancestor = {"id": "c:compression", "name": "Compression"}
+        title = {"concept": "Compression"}
+        alias = {"concept": "Storage costs", "aliases": ["COMPRESSION"]}
+        bound = {"concept": "Earlier title", "canonicalConceptId": "c:compression"}
+        foreign = {"concept": "Compression", "canonicalConceptId": "c:other"}
+
+        for nodes in ([title, alias], [alias, title]):
+            self.assertEqual(compiler.resolve_mongo_parent(nodes, [ancestor]), "Compression")
+        self.assertEqual(compiler.resolve_mongo_parent([title, alias, bound], [ancestor]), "Earlier title")
+        self.assertEqual(compiler.resolve_mongo_parent([alias], [ancestor]), "Storage costs")
+        self.assertIsNone(compiler.resolve_mongo_parent([foreign], [ancestor]))
+        farther = {"id": "c:root", "name": "Root"}
+        nodes = [foreign, {"concept": "Root"}]
+        self.assertEqual(compiler.resolve_mongo_parent(nodes, [ancestor, farther]), "Root")
+        self.assertEqual(compiler.resolve_mongo_parent([alias, *nodes], [ancestor, farther]), "Storage costs")
+
+    def test_mongo_parent_rejects_ambiguity_within_each_match_level(self):
+        compiler = module_at("mongo_parent_ambiguity", REPO / "scripts/codex_dr_artifacts.py")
+        ancestor = {"id": "c:compression", "name": "Compression"}
+        cases = {
+            "id": [{"concept": label, "canonicalConceptId": ancestor["id"]} for label in ("One", "Two")],
+            "title": [{"concept": "Compression"}, {"concept": "COMPRESSION"}],
+            "alias": [{"concept": label, "aliases": ["Compression"]} for label in ("One", "Two")],
+        }
+        for level, nodes in cases.items():
+            with self.subTest(level=level), self.assertRaisesRegex(ValueError, "ancestry is ambiguous"):
+                compiler.resolve_mongo_parent(nodes, [ancestor])
+
     def test_leading_api_code_survives_legacy_markdown_sanitizer(self):
         def legacy(value):
             text = re.sub(r"<!--.*?-->", "", str(value), flags=re.DOTALL)
