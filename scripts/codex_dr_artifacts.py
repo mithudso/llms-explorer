@@ -55,24 +55,27 @@ def resolve_parent(nodes: list[dict], requested: str | None, queue_rows: list[di
 
 
 def resolve_mongo_parent(nodes: list[dict], ancestors: list[dict]) -> str | None:
-    """Match the nearest projected Mongo ancestor without inserting draft nodes."""
-    by_id = {node.get("canonicalConceptId"): node["concept"] for node in nodes}
-    by_name = {}
+    """Resolve each projected ancestor by stable ID, then legacy title, then alias."""
+    by_id: dict[str, set[str]] = {}
+    legacy_titles: dict[str, set[str]] = {}
+    legacy_aliases: dict[str, set[str]] = {}
     for node in nodes:
-        for name in [node["concept"], *node.get("aliases", [])]:
-            by_name.setdefault(name.casefold(), []).append(node)
+        title = node["concept"]
+        canonical_id = node.get("canonicalConceptId")
+        if canonical_id is not None:
+            by_id.setdefault(canonical_id, set()).add(title)
+            continue
+        legacy_titles.setdefault(title.casefold(), set()).add(title)
+        for alias in node.get("aliases") or ():
+            legacy_aliases.setdefault(alias.casefold(), set()).add(title)
     for ancestor in ancestors:
-        identity = ancestor["id"]
-        if identity in by_id:
-            return by_id[identity]
-        matches = {
-            node["concept"] for node in by_name.get(ancestor["name"].casefold(), [])
-            if node.get("canonicalConceptId") in (None, identity)
-        }
+        name = ancestor["name"].casefold()
+        matches = by_id.get(ancestor["id"]) or legacy_titles.get(name) or legacy_aliases.get(name)
+        if not matches:
+            continue
         if len(matches) > 1:
             raise ValueError(f"Mongo projection ancestry is ambiguous: {ancestor['name']}")
-        if matches:
-            return matches.pop()
+        return next(iter(matches))
     # The trusted lineage reached an explicit Mongo root, and every ancestor
     # is still absent from this legacy tree. Project the child at this root.
     return None
