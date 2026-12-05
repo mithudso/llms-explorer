@@ -228,6 +228,58 @@ class CanonicalBridge:
         shared.slugify = bounded_slugify
         return shared
 
+    def _verified_artifact(self, path, bound_sha):
+        if path.stat().st_size > 32 * 1024 * 1024:
+            raise ValueError("Canonical artifact exceeds its byte bound")
+        artifact_module = load_module(self.repo / "scripts/research_artifact.py",
+                                      "mongodb_canonical_artifact")
+        artifact = artifact_module.verify(json.loads(path.read_text()))
+        if (artifact.get("status") != "COMPLETED"
+                or artifact.get("assertion_contract_version", 0) < 4
+                or artifact["artifact_sha256"] != bound_sha
+                or path.stem != artifact["artifact_sha256"]):
+            raise ValueError("Completion requires a current full-assertion v4 artifact")
+        return artifact
+
+    @staticmethod
+    def _projected_document_id(artifact, document):
+        projected = document.get("canonical_concept_id")
+        if (not isinstance(projected, str) or not re.fullmatch(r"concept:[0-9a-f]{64}", projected)
+                or artifact["concept_ids"].get(document["concept"]) != projected):
+            raise ValueError("Canonical artifact has an invalid projected concept ID")
+        return projected
+
+    def verified_projection_id(self, parent):
+        """Bind the native parent to the ID assigned to its verified canonical document."""
+        proof = parent.get("completion") or {}
+        contract = proof.get("gate_contract")
+        if (parent.get("state") != "complete" or parent.get("qualification") != "verified"
+                or proof.get("canonical_verified") is not True or type(contract) is not int or contract < 4):
+            return None
+        projected = proof.get("projected_concept_id")
+        if projected is None:
+            # Older verified records carry the artifact and native document slug.
+            run, sha = proof.get("run_slug"), proof.get("artifact_sha256")
+            if (not isinstance(run, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", run)
+                    or not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha)):
+                raise ValueError("Verified parent has an invalid canonical artifact binding")
+            research = (self.hub / "research").resolve()
+            path = (research / run / "artifacts/canonical" / (sha + ".json")).resolve()
+            if not path.is_relative_to(research / run) or path.parent.name != "canonical":
+                raise ValueError("Verified parent artifact is outside the trusted run")
+            if not path.is_file():
+                from .publication_archive import restore_completion
+                restore_completion(self, parent, path)
+            artifact = self._verified_artifact(path, sha)
+            document = artifact["documents"].get(parent["slug"])
+            if (artifact.get("run") != run or not document
+                    or parent["name"] not in {document.get("concept"), document.get("recorded_concept_title")}):
+                raise ValueError("Canonical artifact does not bind the verified parent document")
+            return self._projected_document_id(artifact, document)
+        if not isinstance(projected, str) or not re.fullmatch(r"concept:[0-9a-f]{64}", projected):
+            raise ValueError("Verified parent has an invalid projected concept ID")
+        return projected
+
     def completion_verifier(self, concept, receipt):
         from .publication import pending_family
         if pending_family(concept):
@@ -244,16 +296,7 @@ class CanonicalBridge:
         # recreates files or changes archive/job state.
         from .publication_archive import restore_completion
         restore_completion(self, concept, path)
-        if path.stat().st_size > 32 * 1024 * 1024:
-            raise ValueError("Canonical artifact exceeds its byte bound")
-        artifact_module = load_module(self.repo / "scripts/research_artifact.py",
-                                      "mongodb_canonical_artifact")
-        artifact = artifact_module.verify(json.loads(path.read_text()))
-        if (artifact.get("status") != "COMPLETED"
-                or artifact.get("assertion_contract_version", 0) < 4
-                or artifact["artifact_sha256"] != receipt.get("artifact_sha256")
-                or path.stem != artifact["artifact_sha256"]):
-            raise ValueError("Completion requires a current full-assertion v4 artifact")
+        artifact = self._verified_artifact(path, receipt.get("artifact_sha256"))
         slug = receipt.get("document_slug", concept["slug"])
         document = artifact["documents"].get(slug)
         if document is None or slug != concept["slug"]:
@@ -304,6 +347,7 @@ class CanonicalBridge:
         if proof.get("website", {}).get("ok") is False:
             raise ValueError("Canonical website projection did not complete")
         return {"artifact_sha256": artifact["artifact_sha256"], "run_slug": artifact["run"],
+                "projected_concept_id": self._projected_document_id(artifact, document),
                 "gate_contract": 4, "packet_sha256": artifact["validation"]["packet_sha256"],
                 "canonical_verified": True, "projections_refreshed": True}
 
