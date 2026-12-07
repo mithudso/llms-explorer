@@ -405,7 +405,8 @@ class CanonicalBridge:
             raise Conflict("Publication cannot resume held or stopped work")
         # A stable private run preserves validated unchanged judgments across
         # versions. Registration prevents commandeering a pre-existing run.
-        run_slug = "mongo-library-" + document["slug"][:70] + "-" + digest(document["_id"])[:8]
+        slug_stem = document["slug"][:70].rstrip("-")
+        run_slug = "mongo-library-" + slug_stem + "-" + digest(document["_id"])[:8]
         now = datetime.now(UTC).isoformat()
         jobs.update_one({"_id": job_id, "managed_by": MANAGED_BY}, {"$setOnInsert": {
             "managed_by": MANAGED_BY, "request_sha256": fingerprint,
