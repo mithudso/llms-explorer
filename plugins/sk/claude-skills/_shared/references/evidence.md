@@ -7,11 +7,36 @@ leads, URL lists and caller-authored status labels supply no evidence credit.
 
 ## Readable sources and independent authority
 
-Prefer primary sources. Use connected search/extraction capabilities and their
-documented fallback. Check `/llms.txt` and `/llms-full.txt` when useful; follow
-redirects and try the apex domain after a docs-subpath miss. Treat llms-small as
-a map. Read retained facts in the original applicable source. Inspect source code
-when a repository is available and the claim concerns actual implementation.
+Prefer applicable primary sources already stored in the shared research library.
+Use this order for each question, including negation, failure modes and limits.
+
+1. Start with the library's concept and claim search, known source pins and peer
+   references. Use `research_source_lookup` for each known URL, then page
+   `research_source_get` with the exact `source_id` and `snapshot_sha256`.
+   Read the relevant text and qualifications before deciding whether to refresh.
+2. For MongoDB documentation discovery, use the stored snapshots for
+   `https://www.mongodb.com/docs/llms.txt` and `https://www.mongodb.com/llms.txt`.
+   Match product, version and terminology in the indexes. Resolve linked
+   catalogs and candidate documents through the same lookup and read sequence.
+   Repeat across relevant stored indexes before recording a discovery gap.
+3. Treat link-only indexes and llms-small maps as navigation. A stored primary
+   text or complete publisher LLMS export can support an assertion if it includes
+   the decisive passage and its applicability. Bind to the export's own URL,
+   source ID, hash and exact Unicode span when quoting it. A link to a page does
+   not establish that its body is stored or that the page supports the claim.
+4. When stored text covers the question, freshness and source floors, use its
+   existing pins directly. Skip web search, opening or fetching an already-read
+   source, and duplicate source writes. Use outside search or extraction only
+   for a recorded gap in readable text, version, freshness, authority,
+   disconfirmation or coverage. Check newly discovered URLs in MongoDB before
+   opening them. Follow the user's network limits and record remaining gaps if
+   outside lookup is unavailable or outside scope.
+
+For example, a stored versioned manual passage can satisfy a behavior question
+and its documented caveat without a web call. An index that only lists a manual
+page can lead you to a stored snapshot of that page. If its body is missing and
+no applicable stored alternative covers the question, seek that specific body
+when outside lookup is authorized.
 
 Distinguish meaningful URLs from originating organizations. Mirrors, issue
 trackers, repositories and syndicated copies do not create independent origins.
@@ -48,8 +73,9 @@ Run deterministic integrity checks over all assertions before paid semantic
 review. The quote must belong to the cited source, snapshot and exact range.
 Verify identifiers, numbers, units, negation, scope, versions and caveats. Missing
 fields, incomplete derivatives, stale hashes or wrong-source passages block the
-claim. Reacquire rendered HTML, original source/RST or another complete primary
-body. Absence from an incomplete extract never proves absence from the source.
+claim. Try another applicable stored pin first. Acquire rendered HTML,
+original source/RST or another complete primary body only for the unresolved
+gap. Absence from an incomplete extract never proves absence from the source.
 
 The trusted independent judge reviews every new or changed factual assertion
 under `research-gate/v4`. It decides whether the bound passage supports the
