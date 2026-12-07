@@ -77,12 +77,12 @@ def test_verified_parent_ids_preserve_native_ancestry_and_bind_the_exact_archive
         bridge.verified_projection_id(parent)
 
 
-def draft(bridge):
+def draft(bridge, name="Snapshot Research"):
     store = bridge.store
     source, claim = evidence_fixture(store)
     source = store.source_put(source["url"], metadata={"title": "Reference", "tier": "docs"},
                               expected_revision=source["revision"])
-    concept = store.concept_create("Snapshot Research")
+    concept = store.concept_create(name)
     grant = store.lease_acquire([concept["_id"]], "mcp:agent-a")
     token = grant["tokens"][concept["_id"]]
     concept = store.claim_mutate(concept["_id"], "add", claim=claim,
@@ -193,14 +193,22 @@ def test_remote_source_metadata_cannot_read_a_server_file(bridge, tmp_path):
     assert not list((bridge.hub / "research/.library/provenance/raw").glob("*"))
 
 
-def test_publication_handoff_fences_original_editor_and_replays_same_job(bridge, monkeypatch):
-    concept, token = draft(bridge)
+@pytest.mark.parametrize(("name", "stem"), [
+    ("Snapshot Research", "snapshot-research"),
+    ("a" * 69 + "-suffix", "a" * 69),
+])
+def test_publication_handoff_fences_original_editor_and_replays_same_job(
+    bridge, monkeypatch, name, stem,
+):
+    concept, token = draft(bridge, name)
     calls = []
     monkeypatch.setattr(module.subprocess, "Popen", lambda args, **kwargs:
                         calls.append((args, kwargs)) or SimpleNamespace(pid=99999999))
     job = bridge.publish(bridge.store, concept["_id"], concept["revision"], token,
                          "mcp:agent-a", request_id="request-a")
     assert job["status"] == "queued" and len(calls) == 1
+    registered_job = bridge._jobs(bridge.store).find_one({"_id": job["_id"]})
+    assert registered_job["run_slug"] == f"mongo-library-{stem}-{digest(concept['_id'])[:8]}"
     assert calls[0][0][-2] == "--config"
     assert calls[0][1]["env"]["HUB_DIR"] == str(bridge.hub)
     with pytest.raises(Conflict):
