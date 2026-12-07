@@ -36,15 +36,20 @@ The existing Codex merge and scope-check route uses GPT-6.1 Sol medium.
    would disconfirm the expected conclusion. Inspect shared source snapshots,
    qualified parent facts and relevant peer/scout seeds. Preserve provenance.
 3. Dispatch bounded workers with exact concept, in/out scope, source seeds,
-   domain/URL floors, question coverage and output schema. Workers return atomic
-   structured claims and complete evidence, not free-form stitched prose. Save
+   domain/URL floors, question coverage and output schema. Include reusable
+   source pins and the stored-source-first rule in each brief. Workers return
+   atomic structured claims and complete evidence, not free-form stitched prose. Save
    brief, worker response and attempt receipts in Mongo. Use at most four DR
    research workers in flight; nested CFE runs use its lower run concurrency.
-4. In standard's first pass, deliberately search deeper primary material:
-   postmortems, engineering blogs, issue trackers, forums, source code and papers.
-   Record at least six searches and a scout report with tiers seen, candidate
-   sources, unread evidence and stated information gaps. Follow citation chains
-   to original sources. Include an independent negation round.
+4. In standard's first pass, apply the stored-source order in
+   [evidence.md](evidence.md#readable-sources-and-independent-authority).
+   Check applicable stored postmortems, engineering accounts, issues, forums,
+   source code or papers for missing mechanisms and independent disconfirmation.
+   Record the queries and read pins, tiers seen, candidates and remaining gaps.
+   Use outside discovery only for specific unresolved evidence gaps. There is
+   no external search quota. Follow citation chains to their actual origins
+   and include an independent negation round using applicable stored evidence
+   when available.
 5. Run exactly one additional seeded standard pass if unread deeper evidence
    addresses a stated gap, domain/origin or source/unique-claim floors are missed,
    or the scout report is incomplete. The maintained adaptive probe uses eight

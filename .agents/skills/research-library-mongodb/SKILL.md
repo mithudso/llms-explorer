@@ -52,9 +52,11 @@ when researching or finalizing concepts.
    call. Keep tokens private, renew before expiry, and use the same owner label.
    Reread current revisions after acquisition. Reparenting also requires the old
    parent. Never split a reciprocal relationship into separate concept patches.
-6. Research authorized gaps externally, store exact source snapshots, and bind
-   atomic claims to their source URL, source ID, hash, Unicode character span,
-   and exact quote. Use returned IDs and revisions in subsequent operations.
+6. Read existing pinned MongoDB sources and relevant ingested LLMS text first.
+   Use outside lookup only for a recorded evidence gap, within the authorized
+   scope. Reuse adequate snapshots and bind atomic claims to their source URL,
+   source ID, hash, Unicode character span, and exact quote. Use returned IDs
+   and revisions in subsequent operations.
 7. Submit ready work through `research_finalize` and follow its asynchronous
    job with `research_publication_status`. Inspect the resulting current concept
    and accepted proof before reporting completion. Keep budget, scope, source,

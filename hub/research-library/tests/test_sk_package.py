@@ -107,6 +107,25 @@ def test_exported_client_roots_contain_all_references_and_exact_aliases(bundle):
     assert not (bundle / "plugins/sk/skills").exists()
 
 
+
+def test_exported_research_uses_stored_sources_before_outside_lookup(bundle):
+    for client in ("claude", "codex"):
+        shared = bundle / f"plugins/sk/{client}-skills/_shared/references"
+        evidence = (shared / "evidence.md").read_text()
+        first_lookup = evidence.index("research_source_lookup")
+        first_read = evidence.index("research_source_get")
+        outside = evidence.index("Use outside search or extraction only")
+        assert first_lookup < first_read < outside
+        assert "https://www.mongodb.com/docs/llms.txt" in evidence
+        assert "https://www.mongodb.com/llms.txt" in evidence
+        assert "Link-only indexes" in evidence or "link-only indexes" in evidence
+        assert "Check newly discovered URLs in MongoDB before" in evidence
+        dr = (shared / "dr.md").read_text()
+        assert "stored-source-first rule in each brief" in dr
+        assert "at least six searches" not in dr
+        assert "independent negation round" in dr
+
+
 def test_reference_drift_requires_explicit_sync(source_repo):
     authoritative = source_repo / str(contract.ROUTER) / "references/dr.md"
     authoritative.write_text(authoritative.read_text() + "\nUpdated method.\n")
