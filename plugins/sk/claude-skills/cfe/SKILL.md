@@ -3,7 +3,8 @@ name: cfe
 description: >-
   Map a subject's five concept neighborhoods, retain and score every candidate, and research the viable MongoDB-backed gap queue with measured frontier and coverage gates.
   TRIGGER: "/sk:cfe SUBJECT", "map the SK concept family", "continue the SK research queue", "expand the SK frontier".
-  SKIP: one ordinary named-topic research to dr; measured single-concept depth to rabbithole; existing tree reorganization without research.
+  SKIP: one ordinary named-topic research to sk:dr; measured single-concept depth to sk:rabbithole; existing tree reorganization without research; mapping that names neither SK nor the Mongo research library, which belongs to the global /cfe (local concept trees).
+argument-hint: "<subject> [--continue-queue] [--expand-frontier [--research]] [--resume RUN_ID] [--dry-run] [--threshold N] [--max-rounds N] [--max-concepts N] [--budget-minutes N]"
 model: claude-sonnet-5-5
 effort: max
 ---
@@ -26,10 +27,11 @@ A lookup, status request or `--dry-run` creates no run, lease or other writes.
 Pass through `--resume RUN_ID`, `--continue-queue`, `--expand-frontier`,
 `--research`, `--dry-run`, `--depth quick|standard|saturate`, `--threshold N`,
 `--max-rounds N`, `--max-passes N`, explicit `--max-concepts N`,
-`--budget-minutes N` and mode-specific options. Use only options relevant to the
-selected mode, preserving saved options on resume. Frontier expansion plans
-candidates by default; `--research` or authorized full-suite scope enables its
-research. Resolve the required subject or run ID before creating a run.
+`--budget-minutes N` and any option its reference defines. Use only options
+relevant to the selected mode, preserving saved options on resume. Frontier
+expansion plans candidates by default; `--research` or authorized full-suite scope
+enables its research. Resolve the required subject or run ID before creating a
+run.
 
 Draft CRUD and caller-authored labels do not qualify claims. Use trusted
 finalization and compilation, retain bound gate receipts, and report research,

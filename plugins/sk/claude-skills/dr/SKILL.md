@@ -3,7 +3,8 @@ name: dr
 description: >-
   Research a named topic into a source-cited expert skill with MongoDB-backed sources, claims, paid attempts and resumable evidence gates.
   TRIGGER: "/sk:dr TOPIC", "SK deep research TOPIC", "research a topic using the Mongo research library".
-  SKIP: family gap mapping to cfe; measured depth inside one concept to rabbithole; ordinary library lookup without research.
+  SKIP: family gap mapping to sk:cfe; measured depth inside one concept to sk:rabbithole; ordinary library lookup without research; research that names neither SK nor the Mongo research library, which belongs to the global /dr (local files).
+argument-hint: "<topic> [--depth quick|standard|saturate] [--resume RUN_ID] [--dry-run] [--budget-minutes N]"
 model: claude-sonnet-5-5
 effort: max
 ---
@@ -26,10 +27,11 @@ A lookup, status request or `--dry-run` creates no run, lease or other writes.
 Pass through `--resume RUN_ID`, `--continue-queue`, `--expand-frontier`,
 `--research`, `--dry-run`, `--depth quick|standard|saturate`, `--threshold N`,
 `--max-rounds N`, `--max-passes N`, explicit `--max-concepts N`,
-`--budget-minutes N` and mode-specific options. Use only options relevant to the
-selected mode, preserving saved options on resume. Frontier expansion plans
-candidates by default; `--research` or authorized full-suite scope enables its
-research. Resolve the required subject or run ID before creating a run.
+`--budget-minutes N` and any option its reference defines. Use only options
+relevant to the selected mode, preserving saved options on resume. Frontier
+expansion plans candidates by default; `--research` or authorized full-suite scope
+enables its research. Resolve the required subject or run ID before creating a
+run.
 
 Draft CRUD and caller-authored labels do not qualify claims. Use trusted
 finalization and compilation, retain bound gate receipts, and report research,

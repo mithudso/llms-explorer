@@ -22,18 +22,19 @@ abandoned or paused run. Honor user-owned STOP and hold metadata. A new skill
 installation never resumes unrelated runs or clears a hold.
 
 Find duplicates through the full concept inventory, broad semantic and keyword
-searches, narrow semantic and keyword searches within the exact topic/family,
-and peer/family relations. Run all four explicit search combinations; a hybrid
-shortlist alone is insufficient. Use
-`research_concept_list`, `research_search` with broad/narrow scope,
-`research_related`, and `research_peer_seeds`. Search exact names and 2–3
-distinctive multiword aliases or expanded abbreviations before declaring a gap.
-A short-token substring is not a match. Inspect strong matches with
-`research_concept_get`; retain exact concept IDs, revisions, parent IDs and
-aliases. Page the complete inventory once at run start, including a complete
-stale sweep when required. Follow every `next_after` cursor until it is empty.
-Frontier re-expansion and pre-dispatch checks recheck only affected candidates.
-An unavailable channel is a recorded dedup gap, not evidence of novelty.
+searches, narrow semantic and keyword searches within the exact topic/family, and
+peer/family relations. Run all four explicit search combinations; a hybrid
+shortlist alone is insufficient. Use `research_concept_list`, `research_search`
+(`mode` `semantic` or `keyword`, `breadth` `broad` or `narrow`, and `topic_id` or
+`scope_ids` for the narrow scope), `research_related`, and `research_peer_seeds`.
+Search exact names and 2–3 distinctive multiword aliases or expanded abbreviations
+before declaring a gap. A short-token substring is not a match. Inspect strong
+matches with `research_concept_get`; retain exact concept IDs, revisions, parent
+IDs and aliases. Page the complete inventory once at run start, including a
+complete stale sweep when required. Follow every `next_after` cursor until it is
+empty. Frontier re-expansion and pre-dispatch checks recheck only affected
+candidates. An unavailable channel is a recorded dedup gap, not evidence of
+novelty.
 
 ## Models by stage
 
@@ -79,10 +80,15 @@ blindly replay stale mutations, or print tokens in a report or artifact.
 Run and concept leases are separate. Before editing a concept, acquire its lease
 with `research_lease_acquire(concept_ids, owner, run_id, ...)` and use that
 concept's current revision and returned private token for concept, claim, source
-link, queue and finalization changes. Reciprocal family edits use
-`research_relation_mutate` with every affected endpoint's lease and revision.
-Source snapshot writes use `research_source_put` with the current source revision
-when updating an existing URL. Draft persistence does not qualify facts.
+link, queue and finalization changes (`research_concept_update`,
+`research_claim_mutate`, `research_source_link`, `research_queue_put`,
+`research_finalize`). Keep each concept lease alive with `research_lease_renew` (a
+`tokens` map and the same owner; the default `ttl_seconds` is 900) and return it
+with `research_lease_release` when that concept's work ends or the run stops.
+`research_lease_list` shows holders and fences without tokens. Reciprocal family
+edits use `research_relation_mutate` with every affected endpoint's lease and
+revision. Source snapshot writes use `research_source_put` with the current source
+revision when updating an existing URL. Draft persistence does not qualify facts.
 
 Checkpoint before dispatch and after each bounded return:
 
@@ -139,14 +145,18 @@ through `research_source_put`, record its immutable snapshot hash, then link it 
 each relevant concept. A shared scrape earns credit only where its passage is
 relevant. Scout and peer seeds remain leads with original qualification.
 
-Store atomic claims with `research_claim_mutate` and preserve immutable identity
-and lineage. Follow [evidence.md](evidence.md). Submit each completed draft with
-`research_finalize(concept_id, expected_revision, lease_token, owner, request_id)`;
-read `research_publication_status(job_id)` to the actual terminal result. The
-trusted server runs the maintained evidence/gate/projection path and archives
-private attempt inputs/outputs to Mongo. It may materialize derived server scratch
-for legacy adapters. The client neither supplies a local run directory nor
-declares its own `SUPPORTED`, `COMPLETED` or index qualification authoritative.
+Store atomic claims with `research_claim_mutate` (`action` `add`, `update`,
+`replace` or `remove`, with a `lineage_id` for any existing claim) and preserve
+immutable identity and lineage. Link a stored source to a concept with
+`research_source_link` (`source_ref` holds `source_id`, `snapshot_sha256` and an
+optional `rationale`). Follow [evidence.md](evidence.md). Submit each completed
+draft with `research_finalize(concept_id, expected_revision, lease_token, owner,
+request_id)`; read `research_publication_status(job_id)` to the actual terminal
+result. The trusted server runs the maintained evidence/gate/projection path and
+archives private attempt inputs/outputs to Mongo. It may materialize derived
+server scratch for legacy adapters. The client neither supplies a local run
+directory nor declares its own `SUPPORTED`, `COMPLETED` or index qualification
+authoritative.
 
 After successful qualification, `research_compile(run_id, concept_ids,
 expected_revision, lease_token, owner, rollup=True, request_id)` produces the
@@ -185,7 +195,10 @@ scoring or an explicit review reason; do not hide them behind a score floor.
 Recheck aliases, qualification and ownership immediately before dispatch. Retain
 rows already covered by another return as accounted skips. Group source-sharing
 cohorts of at most eight concepts; use CFE's bounded fan-out. Queue updates use
-`research_queue_put` under concept fencing and cannot clear protected holds.
+`research_queue_put` under concept fencing and cannot clear protected holds. Its
+`action` is `enqueue`, `pause`, `hold`, `resume`, `cancel`, `remove` or `stop`;
+its `metadata` accepts only `priority`, `reason`, `provenance`, `continuation`,
+`scope` and `requested_by`.
 
 On `--resume RUN_ID`, reload the saved census, selection, counters, remaining
 budgets, prompts, source/attempt receipts and unfinished phase. Retry only that
@@ -198,13 +211,14 @@ budget explicitly instead of counting time spent between sessions as research.
 
 `--expand-frontier` maps and scores new candidates from the exact selected family
 and current evidence. It is planning by default: it can save authorized unverified
-candidate/relationship/queue records in Mongo, but calls no paid research. Combine
-with `--dry-run` for zero writes. Apply the full CFE taxonomy, dedup and CVS rubric.
-Keep each proposal's source, parent ID, original label, aliases, rationale and
-unverified status. Do not label proposed concepts researched. `--research` (or
-already authorized full-suite research) dispatches selected viable candidates
-through the same fenced `/dr` protocol. Planning output alone cannot establish
-frontier saturation.
+candidate, relationship and queue records in Mongo (`research_concept_create`,
+`research_relation_mutate`, `research_queue_put`), but calls no paid research.
+Combine with `--dry-run` for zero writes. Apply the full CFE taxonomy, dedup and
+CVS rubric. Keep each proposal's source, parent ID, original label, aliases,
+rationale and unverified status. Do not label proposed concepts researched.
+`--research` (or already authorized full-suite research) dispatches selected
+viable candidates through the same fenced `/dr` protocol. Planning output alone
+cannot establish frontier saturation.
 
 ## Stops and reporting
 
