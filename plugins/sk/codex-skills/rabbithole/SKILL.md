@@ -3,7 +3,7 @@ name: rabbithole
 description: >-
   Deepen one concept through source-bound atomic claims and measured novelty passes, storing its dossier, attempts and continuation in the MongoDB research library.
   TRIGGER: "$sk rabbithole CONCEPT", "SK deepen this concept to exhaustion", "go as deep as possible using the research library".
-  SKIP: family/domain gap discovery to cfe; ordinary one-pass topic research to dr; extraction from a supplied corpus without new research.
+  SKIP: family/domain gap discovery to $sk cfe; ordinary one-pass topic research to $sk dr; extraction from a supplied corpus without new research; depth work that names neither SK nor the Mongo research library, which belongs to the global rabbithole skill (local concept tree).
 metadata:
   default_model: gpt-6.1-sol
   default_effort: medium
@@ -27,10 +27,11 @@ A lookup, status request or `--dry-run` creates no run, lease or other writes.
 Pass through `--resume RUN_ID`, `--continue-queue`, `--expand-frontier`,
 `--research`, `--dry-run`, `--depth quick|standard|saturate`, `--threshold N`,
 `--max-rounds N`, `--max-passes N`, explicit `--max-concepts N`,
-`--budget-minutes N` and mode-specific options. Use only options relevant to the
-selected mode, preserving saved options on resume. Frontier expansion plans
-candidates by default; `--research` or authorized full-suite scope enables its
-research. Resolve the required subject or run ID before creating a run.
+`--budget-minutes N` and any option its reference defines. Use only options
+relevant to the selected mode, preserving saved options on resume. Frontier
+expansion plans candidates by default; `--research` or authorized full-suite scope
+enables its research. Resolve the required subject or run ID before creating a
+run.
 
 Draft CRUD and caller-authored labels do not qualify claims. Use trusted
 finalization and compilation, retain bound gate receipts, and report research,

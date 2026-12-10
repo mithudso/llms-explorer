@@ -3,7 +3,7 @@
 from pathlib import PurePosixPath
 
 FORMAT = "sk-mongodb-research-kit/v1"
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 ARCHIVE_ROOT = "SK-MongoDB-Research-Kit"
 MARKETPLACE = "sk-research"
 MODES = ("dr", "cfe", "rabbithole", "full-suite")

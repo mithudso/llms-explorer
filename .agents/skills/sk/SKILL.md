@@ -3,7 +3,7 @@ name: sk
 description: >-
   Research topics, map concept families, deepen one concept, and compile full research suites using the connected MongoDB research library as the durable working store.
   TRIGGER: "$sk dr TOPIC", "$sk cfe SUBJECT", "$sk rabbithole CONCEPT", "$sk full-suite SUBJECT", "continue the SK research queue", "expand the SK frontier".
-  SKIP: ordinary library lookup without research, repository-only code changes, or an unrelated document rewrite.
+  SKIP: ordinary library lookup without research, repository-only code changes, an unrelated document rewrite, or a plain dr, cfe, rabbithole or full-suite request that names neither SK nor the Mongo research library (the global skills keep their runs in local files).
 metadata:
   default_model: gpt-6.1-sol
   default_effort: medium
@@ -13,7 +13,9 @@ metadata:
 
 Use the connected `research_*` MCP tools. MongoDB holds the run, prompts, source
 snapshots, claims, attempts, queues, checkpoints and generated artifacts. A client
-needs no checkout, shared home directory or local research files.
+needs no checkout, shared home directory or local research files. The global `dr`,
+`cfe`, `rabbithole` and `full-suite` skills are a different, local-file system:
+a request that names neither SK nor the Mongo research library is theirs.
 
 Parse the first word after `$sk` as the mode. Codex also exposes the plugin's
 `dr`, `cfe`, `rabbithole` and `full-suite` skills through `/skills`; namespacing
@@ -38,7 +40,7 @@ of `mongo-protocol.md`. Frontier planning starts paid research only with
 
 Accept `--resume RUN_ID`, `--dry-run`, `--depth quick|standard|saturate`,
 `--threshold N`, `--max-rounds N`, `--max-passes N`, explicit `--max-concepts N`,
-and `--budget-minutes N` where relevant. Preserve saved options on resume unless
-the user changes them. A bare command needs a subject or a resolvable run ID;
-ask for that missing input before creating a run. A lookup or status request
-uses read tools and creates no bookkeeping.
+`--budget-minutes N` and, for `full-suite`, `--no-scout`, where relevant. Preserve
+saved options on resume unless the user changes them. A bare command needs a
+subject or a resolvable run ID; ask for that missing input before creating a run.
+A lookup or status request uses read tools and creates no bookkeeping.

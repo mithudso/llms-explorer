@@ -55,7 +55,8 @@ read-only plan: no durable run, scout saves, paid research/judges or index calls
    with the same request ID to refresh its census without new writes or research.
    Advance to the latest run revision before a different batch; stop on conflicts
    and reconcile. Require each expected unit's exact keyword and semantic
-   coverage receipt; ready index status or concept search is insufficient.
+   coverage receipt (the `coverage` object the index call returns); ready index
+   status or concept search is insufficient.
    Save each batch's pending/complete status and inputs for direct resume.
    Keep indexes completed, deferred, blocked or unavailable by layer with an
    exact reason. Preserve historical vectors byte for byte. A standing embedding
