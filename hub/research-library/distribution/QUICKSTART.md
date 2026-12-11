@@ -143,5 +143,5 @@ or the standalone smoke test.
 For new authorized research, use `$dr`, `$concept-family-explorer`/`$cfe`, or
 `$rabbithole`. Save the commissioned prompt, methods, scope, and continuation in
 MongoDB with current revisions and owned leases. No client prompt, source, or
-research files are required. Writes save drafts; trusted finalization and its
-accepted current proof establish publication.
+research files are required. Save sourced claims with `research_finalize`;
+any later claim validation is a separate run.

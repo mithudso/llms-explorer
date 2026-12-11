@@ -127,14 +127,15 @@ def test_remote_lease_owner_cannot_impersonate_local_legacy_holder(application):
         assert store.calls == [("mcp:legacy:protected-run", "protected-run", "mcp-writer")]
 
 
-def test_finalize_owner_namespace_is_applied_before_trusted_callback():
+def test_finalize_owner_namespace_is_applied_before_direct_save():
     calls = []
 
-    def publish(store, concept_id, expected_revision, lease_token, owner, actor, request_id=""):
-        calls.append((owner, actor))
-        return {"job_id": "publication-1"}
+    class ResearchStore(Store):
+        def finish_research(self, concept_id, expected_revision, lease_token, owner, actor, request_id=""):
+            calls.append((owner, actor))
+            return {"state": "complete", "completion": {"status": "recorded"}}
 
-    server = create_server(Service(store=Store(), config={}, bridge={"publish": publish}))
+    server = create_server(Service(store=ResearchStore(), config={}, bridge={}))
     with TestClient(http_app(server, READ, WRITE, allowed_hosts=["testserver"])) as client:
         result = rpc(client, WRITE, "tools/call", {
             "name": "research_finalize", "arguments": {
@@ -143,6 +144,7 @@ def test_finalize_owner_namespace_is_applied_before_trusted_callback():
             },
         }).json()["result"]
         assert not result.get("isError") and calls == [("mcp:agent", "mcp-writer")]
+        assert result["structuredContent"]["completion"] == {"status": "recorded"}
 
 
 def test_parallel_requests_cannot_leak_write_capability_to_readers(application):

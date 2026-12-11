@@ -261,10 +261,7 @@ class Service:
                 raise ValueError("Trusted coordination bridge unavailable")
             return function(self.store, **arguments)
         if operation == "publish":
-            function = self.bridge.get("publish")
-            if function is None:
-                raise ValueError("Trusted publication bridge unavailable")
-            return function(self.store, **arguments)
+            return self.store.finish_research(**arguments)
         if operation == "publication_status":
             function = self.bridge.get("publication_status")
             if function is None:

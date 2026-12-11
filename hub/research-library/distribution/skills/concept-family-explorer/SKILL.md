@@ -5,8 +5,8 @@ description: Explore a topic family through the shared MongoDB research library.
   planning, and breadth across parents, siblings, children, adjacent domains, and
   emerging concepts.
 metadata:
-  version: 1.0.3
-  delta: Look up stored primary evidence first and hand off source gaps asynchronously
+  version: 1.0.4
+  delta: Save sourced research directly and defer independent claim validation
 ---
 
 # Concept family exploration through MongoDB
@@ -71,8 +71,6 @@ local-tree orchestration while preserving external research and coverage gates.
    the open world is not exhausted. Explicit pass/time/count caps yield
    BUDGET_EXHAUSTED; dissent or missing evidence remains visible.
 
-Use [trusted completion](../research-library-mongodb/references/research-and-completion.md)
-for each ready concept. Server publication may be unavailable while direct MongoDB
-research and draft persistence remain usable. Report the family map, scored and
-unscored frontier, held/skipped/failed rows, competency coverage, actual accepted
-publication receipts, and the continuation. No local research files are required.
+Use [direct research completion](../research-library-mongodb/references/research-and-completion.md)
+for each ready concept. Later claim validation runs independently. Report the family map, scored and
+unscored frontier, held/skipped/failed rows, competency coverage, saved research receipts, and the continuation. No local research files are required.

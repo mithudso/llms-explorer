@@ -1,6 +1,6 @@
 # SK Research
 
-SK Research brings four evidence-gated workflows to a shared MongoDB research
+SK Research brings four research workflows to a shared MongoDB research
 library. Agents discover prior work, retain evidence and claim history, coordinate
 leases, and preserve the prompt, method, scope, coverage, and continuation across
 sessions. The portable kit gives coworkers the methods and hosted client without
@@ -70,8 +70,10 @@ fixed tool count. See the [MCP guide](../hub/research-library/MCP.md) for the
 service contract and the [operator runbook](../hub/research-library/README.md)
 for server operation.
 
-Persisted drafts and queued jobs remain partial work. Publication requires the
-canonical artifact, exact claim/source evidence, independent verification,
-current scope accounting, and the trusted final receipt. The methods preserve
+Finalization saves sourced claims and completes their queue row immediately.
+The separate claim-validation agent can check saved claims with public web
+sources later. In Claude it is loaded with SK; Codex uses the included
+`.codex/agents/claim-validation.toml` custom agent definition. Validation results
+live in their own run. The methods preserve
 STOP markers, holds, other workers, frozen vectors, and the distinction between
 discovery, authorized research, and accepted publication.

@@ -6,9 +6,9 @@ before creating work. Enumerate related concepts, scored and unscored frontier,
 incomplete concepts and queue pages separately; ranked search is not a census.
 MongoDB holds versioned working drafts, pinned source evidence and fenced leases.
 It does not turn an inherited source, peer seed or draft into verified research.
-The same scout acquisition, scope, independent-origin and full-assertion gates
-below still apply. Submit `research_finalize` only after recording the complete
-commissioned scope; poll `research_publication_status` for its accepted receipt.
+For the MongoDB workflow, save sourced claims directly with `research_finalize`
+and check the recorded receipt. Later claim validation is independent. The
+remaining local runtime instructions apply to legacy file-based research.
 
 When owner-enabled `~/.config/research-library/coordination.json` is present, the
 maintained adapter reserves Mongo concepts on init/resume/research/gate/finish,

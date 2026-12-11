@@ -72,7 +72,7 @@ Allowed concept patch fields: `name`, `description`, `aliases`, `terms`, `state`
 `cvs`, `cvs_axes`, `cvs_rationale`, `cvs_decision`, `open_questions`, `scope`,
 `incomplete_reasons`, `metadata`, `summary`, `disagreements`, `telemetry`, and
 `scope_assessment`. State edits allow `frontier`, `draft`, `incomplete`, or
-`archived`; trusted finalization controls completion. Changes invalidate affected
+`archived`. Finalization records completed research. Changes invalidate affected
 qualification. Patch arrays and objects are replacements, so merge with the
 current value deliberately rather than accidentally dropping entries. Family
 fields, claims, proof, IDs, and revisions use their dedicated tools.
@@ -172,7 +172,6 @@ Every queue operation reports `dispatched: false`. Record pending aliases,
 source/claim gaps, failed operations, and next steps in `continuation`.
 
 Release your live leases when done, using only your returned token map and the
-same owner. A successful finalization hands the concept lease to the trusted
-publication worker; stop editing or renewing that handed-off concept. Release
-any other family leases you still own. A finalizer error before handoff does not
-itself prove that your lease was released: inspect state before cleanup.
+same owner. Finalization saves the concept and queue row synchronously.
+The lease stays with the researcher until released. Legacy publication jobs
+and receipts remain inspectable.

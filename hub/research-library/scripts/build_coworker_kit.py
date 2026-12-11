@@ -13,7 +13,7 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 ARCHIVE_ROOT = "MongoDB-Research-Coworker-Kit"
 FORMAT = "mongodb-research-coworker-kit/v1"
 CORE = "research-library-mongodb"

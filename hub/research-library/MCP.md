@@ -257,37 +257,22 @@ extraction status. Recheck source and claim wording externally using the same
 research methodology as `/dr`, CFE and rabbithole. A successful mutation receipt
 proves persistence, not that a claim is true or independently verified.
 
-## Submit publication and retain honest state
+## Finish research and review claims later
 
-After source acquisition, full claim/evidence work and scope accounting,
-`research_finalize` takes the exact concept revision, held token, owner and
-unique request ID. It is available only to writers and only when an operator
-has enabled the trusted local publication bridge. The service transfers the
-lease to the internal job, so do not keep writing with the previous holder's
-token. Poll `research_publication_status` using its returned job ID.
+`research_finalize` saves sourced research at its exact owned concept revision,
+updates the existing queue row atomically and returns the recorded concept.
+It keeps claim qualifications unchanged. Its completion status is `recorded`
+with claim validation `pending`. The researcher releases the lease after
+readback. No provider call, regenerated evidence, canonical artifact promotion,
+or queue wait occurs in this operation.
 
-The fixed repository adapter checks exact claim identity/evidence, all-claim
-preflight, independent semantic review, canonical artifact validity, current
-scope and final projections. A failed gate, missing provider, incomplete scope
-or failed projection remains incomplete. Unresolved canonical family placement
-also withholds publication until safely reconciled or deliberately overridden
-by an ordinary working family edit. A caller-authored `SUPPORTED` label,
-external URL, arbitrary receipt or requested `complete` field cannot substitute
-for those checks. The complete/finalization authority is not exposed as a
-general remote CRUD endpoint.
+`research_publication_status` reads historical publication jobs. Explicit
+compilation of previously verified packs continues to use their historical
+proof. Native concept search includes saved research independent of packs.
 
-The gate covers canonical claims, summaries, disagreements and factual premises
-of open questions. A concept's description, aliases and other discovery metadata
-are unreviewed metadata even when its canonical research is verified. Preserve
-that distinction when answering from search results. Publication additionally
-requires the owner-installed first-party compiler and maintained local runtime;
-installing an MCP client alone does not provide those dependencies.
-
-Use `research_queue_put` to enqueue/pause/hold/cancel working research with its
-current concept revision and lease. Queue entries carry their own revision as
-well as `concept_revision`; do not confuse those values. Queue edits do not
-dispatch research or remove protected STOP state. Release agent-held leases
-when work ends, unless a publication job has already taken over the lease.
+The independent claim-validation agent may check exact saved claim revisions
+against public web and stored sources later. It records findings in its own
+Mongo run without changing the research queue or the saved concepts.
 
 ## Tool surface and limits
 
@@ -333,8 +318,7 @@ phases without local research files. Runs and client-authored artifacts are
 unverified even when their labels say complete or supported.
 
 `research_artifact_put` versions immutable UTF-8 text in hash-verified chunks.
-The trusted publisher archives its bound inputs, gate attempts and outputs into
-its own run; `research_publication_status` exposes `archive_run_id`. Temporary
+Historical publisher runs retain their bound inputs, attempts and outputs; `research_publication_status` exposes `archive_run_id`. Temporary
 server scratch supports the existing gated adapter and is recoverable from the
 trusted archive. Configuration, credentials, private leases and raw provider
 logs are excluded. A failed archive prevents successful publication reporting.

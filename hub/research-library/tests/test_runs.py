@@ -85,6 +85,19 @@ def test_create_retry_returns_same_private_token_without_storing_it(runs):
                         request_id="create-once")
 
 
+def test_claim_validation_uses_an_independent_run_ledger(runs):
+    made = runs.run_create("claim-validation", "Version checks", "Check each stored claim", "coordinator")
+    rid = made["run"]["_id"]
+    key = "claim-validation:concept-1:3:claim-1"
+    result = put_item(runs, made, key, {"outcome": "contradicted", "concept_revision": 3})
+
+    assert runs.run_list(mode="claim-validation")["runs"][0]["_id"] == rid
+    assert runs.run_ledger(rid, kind="coverage")["items"][0]["key"] == key
+    assert result["item"]["data"]["outcome"] == "contradicted"
+    assert runs.store.concepts.count_documents({}) == 0
+    assert runs.store.queue.count_documents({}) == 0
+
+
 def test_checkpoint_versions_fences_and_idempotency(runs):
     made = create(runs)
     rid, token = made["run"]["_id"], made["lease_token"]

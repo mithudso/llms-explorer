@@ -23,7 +23,7 @@ from .models import (
     text,
 )
 
-RUN_MODES = frozenset({"dr", "cfe", "rabbithole", "full-suite", "queue", "frontier"})
+RUN_MODES = frozenset({"dr", "cfe", "rabbithole", "full-suite", "queue", "frontier", "claim-validation"})
 RUN_STATES = frozenset({"planned", "running", "paused", "blocked", "finished", "failed"})
 ITEM_KINDS = frozenset({"coverage", "pass", "round", "attempt", "question", "deliverable", "selection"})
 MAX_RUN_BYTES = 256 * 1024

@@ -7,9 +7,8 @@ description: Search and maintain the shared MongoDB research library through MCP
 
 Use the `research_*` tools to work directly with the shared backend. Agents on
 other systems use the same records through MCP; they do not need a transferred
-research corpus or a MongoDB connection string. The library stores working
-research. Accepted canonical artifacts and their independent evidence and
-projection gates remain the authority for publication.
+research corpus or a MongoDB connection string. Save sourced research directly in the library. A separate claim validation
+run may record findings later.
 
 Read [connection and discovery](references/discovery.md) for installation,
 pagination, search, coverage, and peer seeds. Read
@@ -60,10 +59,9 @@ when researching or finalizing concepts.
    Return recorded evidence gaps to scouts within the authorized scope. Reuse adequate snapshots and bind atomic claims to their source URL,
    source ID, hash, Unicode character span, and exact quote. Use returned IDs
    and revisions in subsequent operations.
-7. Submit ready work through `research_finalize` and follow its asynchronous
-   job with `research_publication_status`. Inspect the resulting current concept
-   and accepted proof before reporting completion. Keep budget, scope, source,
-   gate, and projection failures explicit.
+7. Call `research_finalize` to save sourced claims and close the queue row.
+   Verify the recorded revision and release the concept lease. Separate
+   claim validation is available for a later audit.
 
 ## Boundaries that change decisions
 

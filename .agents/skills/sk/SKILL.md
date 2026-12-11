@@ -44,3 +44,7 @@ Accept `--resume RUN_ID`, `--dry-run`, `--depth quick|standard|saturate`,
 saved options on resume unless the user changes them. A bare command needs a
 subject or a resolvable run ID; ask for that missing input before creating a run.
 A lookup or status request uses read tools and creates no bookkeeping.
+
+Invoke the separate claim-validation agent after research is saved when a
+veracity audit is wanted. See [claim validation](references/claim-validation.md).
+The researcher proceeds independently.

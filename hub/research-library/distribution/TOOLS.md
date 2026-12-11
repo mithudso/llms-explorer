@@ -117,17 +117,10 @@ See the SK kit for complete persisted mode protocols.
    a filesystem path from an alias. Queue changes record coordination and return
    `dispatched: false`; they do not run research or clear a protected STOP.
 6. For unfinished work, save the continuation and release your owned leases.
-   For ready work, call `research_finalize` while you still own the target lease.
-   It submits an asynchronous trusted job and transfers that concept's lease.
-   Stop editing with its former token and follow `research_publication_status`.
-   Release other family leases still owned by you. A failure before handoff does
-   not itself prove the lease was released.
-7. Require the successful job and a current `research_concept_get` with verified
-   completion proof before reporting publication. Independent all-assertion
-   review, canonical artifact checks, scope coverage, and final projections must
-   pass. A caller-authored `SUPPORTED`, `complete`, proof field, accepted job,
-   or saved draft cannot replace that authority. If publication is unavailable,
-   retain the draft and explicit continuation and report publication withheld.
+   For ready work, call `research_finalize` with the current owned lease.
+   Read back the saved concept and existing queue row, then release the lease.
+   The result is recorded research. Independent validation runs separately.
+   Use `research_publication_status` to inspect historical jobs.
 
 Query text is 1–2000 characters. Search `top` is 1–20, list `limit` is 1–200,
 related `depth` is 0–8, peer `limit` is 1–8, explicit concept lists are at most

@@ -62,19 +62,10 @@ The existing Codex merge and scope-check route uses GPT-6.1 Sol medium.
    attempt references under the concept's fenced revision. Broadening twice
    without meeting authority floors blocks that concept. Do not mark a worker
    return or successful write as researched/qualified completion.
-7. Render skill text from canonical claims, with a capability description,
-   discriminating TRIGGER/SKIP boundaries, scope and citations. Route to an
-   existing qualified hub when appropriate; preserve stable concept identity and
-   aliases. Store the skill artifact in Mongo. Scan for source injection.
-8. Call trusted `research_finalize` and inspect its terminal receipt. A trusted
-   gate failure triggers only the bounded pair-specific repair in evidence.md.
-   Save the exact successful gate/artifact references. Compile qualified claims
-   with `research_compile` when packs are part of the requested output. Server
-   finalization and compilation may generate their own canonical skill projection;
-   inspect the accepted artifact rather than assuming the draft was installed.
-9. Verify whole-question coverage and required projection receipts before a full
-   completion verdict. A saved expert skill is an artifact, not proof the client
-   installed it; report installation only when that host provides a receipt.
+7. Finish with `research_finalize` and read back the recorded concept. Release
+   its lease and proceed with other work. Save claim validation for the
+   separately invoked [agent](claim-validation.md). Build a deliverable only when
+   the user explicitly asks for one.
 
 On refresh, preserve accepted historical artifacts and paid attempts. Recheck
 volatile claims, changed applicability and uncovered questions only. Resume from

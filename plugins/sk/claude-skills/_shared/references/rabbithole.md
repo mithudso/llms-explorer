@@ -37,20 +37,14 @@ a depth run. Default `maxPasses=6`; honor explicit `--max-passes` and time caps.
    from becoming a saturation claim. If new material keeps crossing into
    siblings, exit `BOUNDARY-BREACH` and hand those concepts to CFE rather than
    silently broadening or counting them as depth.
-7. Compile the complete accumulated in-scope claims into a dossier: definition,
-   mechanism, history, edge cases, failure modes and source-bound disagreements.
-   Render a skill artifact from the same canonical records. Gate every new or
-   changed assertion from every pass, including dossier summaries and factual
-   question premises. A Pass-0 receipt does not cover later additions.
-8. Use trusted finalization and inspect exact accepted artifacts/projection
-   receipts. Keep `SATURATED-DEPTH` separate from persistence completion: withheld
-   evidence, whole-question gaps or failed projections remain partial/blocked
-   even after depth yield declined. Repair only failed pairs within evidence.md.
+7. Save the completed in-scope claims directly through `research_finalize`.
+   Retain the saturation verdict and scope gaps in the run. Move on once the
+   current concept and queue receipt are recorded. Claim validation can
+   run separately later.
 
 Save every pass's prompt, models, source and attempt hashes in the owned run.
 Resume at the next unfinished pass or finalization phase. Do not repeat successful
 paid passes for a compile failure. A dry run reads the concept and evidence to
 present boundaries and planned questions only; it writes no baseline/checkpoint.
 Report the rate curve, actual pass count, budget used/cap, exact stop verdict,
-whole-question gaps, dossier/skill artifact IDs, accepted gate and projection
-outcomes, and all adjacent handoff candidates.
+whole-question gaps, saved revisions and all adjacent handoff candidates.

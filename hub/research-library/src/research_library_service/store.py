@@ -383,7 +383,8 @@ class LibraryStore:
     def _concept_filter(self, filters):
         if filters is None:
             filters = {}
-        if not isinstance(filters, dict) or set(filters) - {"state", "active", "parent_id", "cvs_scored", "deleted"}:
+        if not isinstance(filters, dict) or set(filters) - {
+                "state", "active", "parent_id", "cvs_scored", "deleted", "completion_status"}:
             raise ValueError("Unsupported concept filter")
         query = self._owned()
         for key, value in filters.items():
@@ -391,6 +392,10 @@ class LibraryStore:
                 if value not in {"frontier", "draft", "incomplete", "complete", "archived"}:
                     raise ValueError("Invalid concept state")
                 query[key] = value
+            elif key == "completion_status":
+                if value not in ("recorded", "verified"):
+                    raise ValueError("Invalid research completion status")
+                query["completion.status"] = value
             elif key == "parent_id":
                 query[key] = concept_id(value) if value else None
             elif key == "cvs_scored":
@@ -1204,6 +1209,47 @@ class LibraryStore:
                 and doc.get("state") not in {"complete", "archived"} and not doc.get("deleted"))
         result["items"] = result["queue"]
         return result
+
+    def finish_research(self, concept_id, expected_revision, lease_token, owner,
+                        actor="agent", request_id=""):
+        """Finish authored research in MongoDB. Claim validation is independent."""
+        cid = globals()["concept_id"](concept_id)
+        expected = revision(expected_revision)
+        owner = text(owner, "research lease owner", 200)
+
+        def finish(session):
+            old = self._get(cid, session)
+            if old["revision"] != expected:
+                raise Conflict("Concept revision conflict; refresh before finishing research")
+            held = self._check_lease(cid, lease_token, session)
+            if held["owner"] != owner:
+                raise LeaseConflict("Only the current research lease owner can finish")
+            self._reservations([cid], owner, held.get("run_id", ""))
+            row = self.queue.find_one(self._owned({"_id": cid}), session=session)
+            if row and (row.get("stop") or row["status"] in {"held", "paused", "cancelled"}):
+                raise LeaseConflict("Research completion cannot clear a queue control")
+            if old["state"] == "complete" and old.get("completion", {}).get("status") in {
+                    "recorded", "verified"}:
+                saved = old
+            else:
+                claims = [claim for claim in old["claims"] if not claim.get("deleted")]
+                if not claims or any(not claim.get("sources") for claim in claims):
+                    raise ValueError("Finishing research requires active, sourced claims")
+                doc = {**old, "state": "complete", "qualification": "unreviewed",
+                       "completion": {"status": "recorded", "claim_validation": "pending",
+                                      "input_revision": expected}, "incomplete_reasons": []}
+                saved = self._save(doc, old, actor, session, invalidate=False)
+            if row and (row["status"] != "completed" or row.get("concept_revision") != saved["revision"]):
+                result = self.queue.update_one(self._owned({"_id": cid, "revision": row["revision"]}),
+                    {"$set": {"status": "completed", "concept_revision": saved["revision"],
+                              "updated_at": self._date(), "actor": actor},
+                     "$inc": {"revision": 1}}, session=session)
+                if result.matched_count != 1:
+                    raise Conflict("Queue changed while finishing research")
+            return self._response(saved, invalidated=False)
+
+        return self._mutate("finish_research", dict(concept_id=cid, expected_revision=expected,
+            lease_token=lease_token, owner=owner), actor, request_id, finish)
 
     def complete(self, concept_id, expected_revision, lease_token, receipt,
                  actor="agent", request_id=""):

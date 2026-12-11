@@ -5,8 +5,8 @@ description: Research a named topic with stored or newly acquired primary source
   expertise, and refresh of existing concepts. Use concept-family-explorer for breadth
   and rabbithole for repeated depth.
 metadata:
-  version: 1.0.5
-  delta: Look up stored primary evidence first and hand off source gaps asynchronously
+  version: 1.0.6
+  delta: Save sourced research directly and defer independent claim validation
 ---
 
 # Deep research through the shared library
@@ -56,16 +56,11 @@ local scripts, run folders, trees, or copied skill corpora are not prerequisites
    `research_claim_mutate`, pinning source ID, hash, exact quote, and Unicode spans.
    Save scope, factual prose, open questions, gaps, and telemetry through versioned
    edits. Persist each concept independently even when siblings share sources.
-6. Preserve contradictions and caveats. Deterministic binding must pass before
-   independent all-assertion review. A structurally matching quote does not grant
-   `SUPPORTED`; peer verdicts and historical qualifications do not transfer.
+6. Preserve contradictions and caveats. Check spans and factual scope when authoring. Preserve prior qualifications with their exact revisions.
    Repair only failed claim/source pairs and retain successful evidence and attempts.
-7. Keep draft saving separate from publication. When ready, call
-   `research_finalize` and follow `research_publication_status`; completion requires
-   the returned accepted proof and a current `research_concept_get` showing verified
-   completion. If the server's publisher is unavailable, retain the MongoDB draft,
-   source pins, and continuation; report publication withheld and continue authorized
-   draft research. Client files or self-authored completion fields cannot substitute.
+7. Finish sourced work with `research_finalize` and read back the recorded
+   concept and queue receipt. Release the lease and continue. Later claim
+   validation runs in its own queue-independent audit.
 
 Report the resulting concept IDs/revisions, source and claim coverage, held or
 incomplete work, research stop condition, and actual publication outcome. Keep

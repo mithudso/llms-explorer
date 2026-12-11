@@ -907,3 +907,78 @@ def test_live_cleanup_uses_only_exact_creation_ledger_and_continues_after_drop_f
     assert check.report["cleanup_verified"] is not failed
     assert check.report["collections_removed"] == (1 if failed else 2)
     assert closed == [True]
+
+
+def _sourced_draft_for_finish(store):
+    doc = store.concept_create("Example facts")
+    cid = doc["_id"]
+    url = "https://example.test/document"
+    src = store.source_put(url, "Scoped primary evidence.")
+    lease = store.lease_acquire([cid], "researcher")
+    token = lease["tokens"][cid]
+    queued = store.queue_put(cid, expected_revision=doc["revision"], lease_token=token)
+    draft = store.claim_mutate(cid, "add", {"text": "Scoped primary evidence.", "sources": [url],
+        "evidence": [{"url": url, "source_id": src["source_id"], "snapshot_sha256": src["snapshot_sha256"],
+                      "start": 0, "end": 24, "quote": "Scoped primary evidence.",
+                      "extraction_status": "complete"}]},
+        expected_revision=queued["concept_revision"], lease_token=token)
+    return cid, token, draft
+
+
+def test_finish_research_saves_exact_claims_without_a_second_review_or_pack(store, monkeypatch):
+    cid, token, draft = _sourced_draft_for_finish(store)
+    # Legacy scope/family metadata must not send already-sourced work back through the gate.
+    draft = store.concept_update(cid, {"metadata": {"coverage": "frontier",
+        "owner_import": {"canonical_parent_id": "c:legacy-parent"}}}, draft["revision"], token)
+
+    def no_second_read(*args, **kwargs):
+        pytest.fail("The saved evidence must not be rebuilt or sent for another review")
+
+    monkeypatch.setattr(store, "_snapshot_text", no_second_read)
+    store.completion_verifier = no_second_read
+    result = store.finish_research(cid, draft["revision"], token, "researcher", request_id="same")
+    assert result["revision"] == draft["revision"] + 1
+    assert result["state"] == "complete"
+    assert result["completion"] == {"status": "recorded", "claim_validation": "pending",
+                                    "input_revision": draft["revision"]}
+    assert result["claims"] == draft["claims"]
+    assert result["qualification"] == "unreviewed"
+    assert store.queue_list()["items"][0]["status"] == "completed"
+    assert store.concept_list({"completion_status": "recorded"})["items"][0]["_id"] == cid
+    assert not LibraryQueries(store).frontier()["items"]
+    store.lease_release([cid], {cid: token}, "researcher")
+    assert not LibraryQueries(store).incomplete()["items"]
+    assert store.finish_research(cid, draft["revision"], token, "researcher",
+                                 request_id="same") == result
+
+
+def test_finish_research_preserves_queue_controls_and_owner_fence(store):
+    cid, token, draft = _sourced_draft_for_finish(store)
+    with pytest.raises(LeaseConflict):
+        store.finish_research(cid, draft["revision"], token, "different-owner")
+    stopped = store.queue_put(cid, "stop", expected_revision=draft["revision"], lease_token=token)
+    with pytest.raises(LeaseConflict):
+        store.finish_research(cid, stopped["concept_revision"], token, "researcher")
+    assert store.queue_list()["items"][0]["stop"]
+    assert store.concept_get(cid)["state"] == "draft"
+
+
+def test_finish_research_queue_failure_rolls_back_the_concept(store):
+    cid, token, draft = _sourced_draft_for_finish(store)
+    store.database.fail = lambda name, method: name == store.prefix + "queue" and method == "update_one"
+    with pytest.raises(RuntimeError, match="injected write failure"):
+        store.finish_research(cid, draft["revision"], token, "researcher")
+    store.database.fail = None
+    assert store.concept_get(cid)["revision"] == draft["revision"]
+    assert store.concept_get(cid)["state"] == "draft"
+    assert store.queue_list()["items"][0]["status"] == "queued"
+
+
+def test_finish_research_keeps_an_existing_verified_revision(store):
+    cid, token, draft = _sourced_draft_for_finish(store)
+    store.completion_verifier = lambda *args: {"gate_contract": 4, "canonical_verified": True}
+    before = store.complete(cid, draft["revision"], token, {})
+    result = store.finish_research(cid, before["revision"], token, "researcher")
+    assert result["revision"] == before["revision"]
+    assert result["completion"] == before["completion"]
+    assert result["claims"] == before["claims"]

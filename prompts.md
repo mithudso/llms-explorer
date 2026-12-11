@@ -1,5 +1,11 @@
 # Prompts Log
 
+## Prompt v165 — 2026-12-11 deferred claim validation
+
+Remove the reviewer step altogether, don't put together evidence packs for already sourced, validated, and doublechecked concepts. It clearly doesn't work if the state of the research queue is full of changed standards, scopes, and requirements. Remove that step and instead create a claim validation agent that, separatetly and  later, goes through and checks the veracity of each claim. That agent can do web lookups.
+
+Delta from prompt v164 to v165.
+
 ## Prompt v164 — 2026-12-11 source-first research and nonblocking scout handoffs
 
 Edit the research agents so that instead of always querying the scout no matter what, they first look at the ingested material and use that as a primary source. Also write a script that will do basic keyword and semantic lookups from the research library, and have the research agents call that first before any other requests If there is no source material available then it can request a scout go find and ingest sourcing. And after requesting the new source then the agent should move on and not waste time waiting on a web lookup when another agent can resume once it's available.

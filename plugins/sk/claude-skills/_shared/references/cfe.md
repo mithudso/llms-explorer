@@ -2,8 +2,7 @@
 
 Read [mongo-protocol.md](mongo-protocol.md) and [evidence.md](evidence.md).
 CFE chooses which gaps to research and when to stop. It delegates each bounded
-research brief to [dr.md](dr.md). Keep mapping, research, qualification and
-artifact/index completion as separate outcomes.
+research brief to [dr.md](dr.md). Keep family mapping, research completion, and later claim validation separate.
 
 Defaults: threshold `3.2/5`, `maxRounds=3` frontier re-expansions after Round 0,
 no concept-count cap, and no implicit wall-clock cap. Honor explicit
@@ -74,7 +73,7 @@ runs are allowed only when every brief is a single concept. Queue the remainder
 and start the next as a slot clears. Put source-dependent concepts in the
 [nonblocking scout handoff](mongo-protocol.md#nonblocking-scout-handoff)
 and use their slots for eligible ready work. A single selected concept may run inline.
-Recheck exact/alias coverage, qualification and ownership immediately before
+Recheck exact/alias coverage, completion and ownership immediately before
 each dispatch; a sibling return may already have filled it. Retain such rows as
 accounted covered skips. Propagate remaining explicit budgets into each brief.
 
@@ -125,7 +124,7 @@ A planning-only or nonproductive run cannot establish frontier saturation.
 
 Audit only changed skills and affected hubs for routing, capability quality,
 evidence/citation parity and injection; preserve unrelated skills. Keep recorded
-question coverage and queue lineage. Use trusted finalization and compilation
+question coverage and queue lineage. Use research finalization
 for qualified content, not direct graph edits as a completion shortcut.
 
 Resume the saved scored table and frozen queue. Scoped rechecks may remove newly
