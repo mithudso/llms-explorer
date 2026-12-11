@@ -47,10 +47,10 @@ Codex model selection, shared-source reuse, website completion, and resource pat
 ## Look for llms files first
 
 Before reading the single concept and its source corpus raw, locate its llms files. If the repo is available, step 4 sets the order.
-1. Check the subject's `llms.txt`, its docs site's `/llms.txt`, or matching packs under `~/.global-ai-hub/skills.llms/` and `~/.global-ai-hub/llms-concepts/`; use available hub keyword/search tools as discovery leads.
-2. Run `wc -c` first (or inspect a remote size header). Read a file whole only when it fits; otherwise search it.
+1. Check ingested copies of the subject’s llms files or matching packs under `~/.global-ai-hub/skills.llms/` and `~/.global-ai-hub/llms-concepts/`; use available hub keyword/search tools as discovery leads.
+2. Run `wc -c` first. Read a file whole only when it fits; otherwise search it.
 3. Use `llms-facts.txt` and `llms-sitemap.txt` for lookups. Treat `llms-small.txt` as a map, not a fact store.
-4. If you have the repo, search its code before opening llms files. Verify each fact you act on against the authoritative file and line.
+4. Use the ingested repository snapshot to verify code facts against the authoritative file and line.
 5. Index and llms hits are leads. Confirm them against readable source text before acting.
 
 ## Evidence required before publication
@@ -138,7 +138,7 @@ concept ─▶ [1] scope & boundary ─▶ [2] pass 0: broad draft ─▶ [3] pa
   run indefinitely.
 - **budgetMinutes** (optional) — wall-clock cap, same contract as `concept-family-explorer`.
 - **seedMaterial** (optional) — a corpus, docset, or file the user already has; used as
-  Pass 0 evidence before any web research, so passes don't re-derive what's already on disk.
+  Pass 0 evidence before commissioning scout acquisition, so passes don't re-derive what's already on disk.
 - **noAgyScout** (optional, `--no-agy-scout`) — skip the Antigravity scouting fan-out under "Research scout handoffs"; Pass 0 seeding then follows the unchanged handoff steps.
 
 ## Research scout handoffs
@@ -147,7 +147,7 @@ Before discovery, read `~/.claude/skills/research-scout/references/consumer.md`.
 Run `python3 ~/.claude/skills/research-scout/scripts/scout.py seeds --concept "<exact concept>" --parent "<exact parent>"`
 to inspect validated candidate URLs. Resolve unknown or ambiguous parents against
 the live inventory; do not guess from a slug. No scout is a normal result:
-continue ordinary research. Report malformed bundles and keep other discovery available.
+continue using ingested sources. Report malformed bundles and return gaps to a source scout.
 
 Use only leads inside the scoped concept in Pass 0 and later gap-focused passes.
 Read relevant mechanism, limitation, issue and disagreement sources. Hand sibling
@@ -155,7 +155,7 @@ and adjacent leads to CFE. A scout URL, repeated query or repeated source adds n
 researched novelty by itself; measure new sourced claims in the existing depth loop.
 
 Check live coverage and aliases, source applicability, freshness and originating
-organization. Acquire readable source text yourself; the scout's access label is
+organization. Read the ingested source body and ask the scout for missing material; the scout's access label is
 not your read receipt. Preserve partial, stale, blocked and snippet-only limits.
 Record retained and rejected leads with reasons in this run's private notes or
 briefs, including scout run, revision, bundle hash, source ID and URL. Leave scout

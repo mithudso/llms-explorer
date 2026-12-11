@@ -116,6 +116,9 @@ def revision(repo: Path) -> str:
 
 def collect(repo: Path) -> dict[str, bytes]:
     sync_references(repo)
+    if (read_public_file(repo, contract.PLUGIN / "scripts/library_client.py")
+            != read_public_file(repo, contract.source_map()["library_client.py"])):
+        raise ValueError("Plugin research library client differs from the portable client")
     files = {}
     entries = []
     for name, relative in sorted(contract.source_map().items()):

@@ -2,13 +2,14 @@
 
 `scripts/agy_fanout.py` hands the web legwork of scouting and first seeding to headless, read-only
 Antigravity (`agy`) agents and merges what they find into an ordinary scout bundle (schema 1.0.0). The
-orchestrating model spends its tokens on reading sources and building claims, not on search. Every
+scout host ingests the original bodies and records the library IDs and snapshot hashes.
+The orchestrating model reads ingested passages to build claims. Every
 lead is an **unverified candidate**: the agents' queries and access labels earn no evidence credit,
 satisfy no discovery or negation floor, and never replace the consumer's own source reading.
 
 Used by `/dr`, `concept-family-explorer`, `rabbithole` and `full-suite`. Their dispatch step is
 default-on when `doctor` passes, opt-out with `--no-agy-scout` (`--no-agy` for full-suite), and always
-falls back to the previous behavior. A failed, refused, slow or absent scout never blocks research.
+continues from ingested evidence when scouting is unavailable. Record the specific acquisition gap.
 
 ## Commands
 

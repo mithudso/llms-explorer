@@ -84,7 +84,7 @@ explicit gaps. A negative search does not prove nonexistence.
 
 ## Consumer procedure for /dr and CFE
 
-1. Find matching bundles before web discovery:
+1. Find matching source-scout bundles:
    `python3 <skill-dir>/scripts/scout.py find --concept "<exact name>" --parent "<exact parent>"`.
    Omit the filters to list bundles. Include `--root` if storage was relocated.
    Partial runs may contain useful completed concepts. Inspect the returned
@@ -93,8 +93,9 @@ explicit gaps. A negative search does not prove nonexistence.
 2. Run `check` on a chosen bundle. Match exact names **and parents**, then
    reconcile aliases and stale selection against the live queue/tree. Input
    hashes describe an old snapshot; they do not certify current status.
-3. For `/dr`, use only relevant URLs as candidate seeds. Perform the normal
-   source lookup, readable-text acquisition, freshness, origin and claim checks.
+3. For `/dr`, read the ingested body for the exact source ID and snapshot hash.
+   Check freshness, origin, and the passage supporting each claim. Ask the scout
+   to acquire missing or stale material.
    Reused/library/scout links do not satisfy discovery or evidence minimums on
    their own. The scout report is not a claims file or an audit gate packet.
 4. For CFE, review `frontier_candidates` alongside its own inventory and

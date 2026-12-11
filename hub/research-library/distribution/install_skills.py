@@ -16,6 +16,7 @@ CORE = "research-library-mongodb"
 MODES = ("dr", "cfe", "concept-family-explorer", "rabbithole")
 CORE_FILES = (
     "SKILL.md", "agents/openai.yaml", "references/discovery.md",
+    "scripts/evidence_worker.py", "scripts/library_client.py",
     "references/versioned-edits.md", "references/research-and-completion.md",
 )
 SKILL_FILES = {

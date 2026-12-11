@@ -9,7 +9,7 @@ a depth run. Default `maxPasses=6`; honor explicit `--max-passes` and time caps.
 1. Save a boundary statement with the full commissioned question. Its mechanism,
    internals, variants, primary sources and limits are in scope; sibling and
    adjacent concepts become a CFE handoff. Reuse an exact existing run on explicit
-   resume. Inspect seeds and shared snapshots before independent discovery.
+   resume. Inspect seeds and shared snapshots before requesting independent source acquisition from a scout.
 2. Pass 0 establishes a broad atomic-claim baseline through DR's deep lane: two
    independent research passes merged, or readable supplied seed material plus
    the missing primary-source research. Retain claim versions and evidence

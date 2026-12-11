@@ -3,7 +3,7 @@
 from pathlib import PurePosixPath
 
 FORMAT = "sk-mongodb-research-kit/v1"
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 ARCHIVE_ROOT = "SK-MongoDB-Research-Kit"
 MARKETPLACE = "sk-research"
 MODES = ("dr", "cfe", "rabbithole", "full-suite")
@@ -11,7 +11,7 @@ REFERENCES = ("mongo-protocol", "evidence", *MODES)
 PLUGIN = PurePosixPath("plugins/sk")
 ROUTER = PurePosixPath(".agents/skills/sk")
 DISTRIBUTION = PurePosixPath("hub/research-library/distribution/sk")
-ROUTER_FILES = ("SKILL.md", "agents/openai.yaml",
+ROUTER_FILES = ("SKILL.md", "agents/openai.yaml", "scripts/evidence_worker.py", "scripts/library_client.py",
                 *(f"references/{name}.md" for name in REFERENCES))
 
 
@@ -37,6 +37,11 @@ def source_map() -> dict[str, PurePosixPath]:
             files[str(relative)] = relative
     for name in ROUTER_FILES:
         files[str(ROUTER / name)] = ROUTER / name
+    worker = PLUGIN / "scripts/evidence_worker.py"
+    files[str(PLUGIN / "scripts/library_client.py")] = PLUGIN / "scripts/library_client.py"
+    files[str(ROUTER / "scripts/library_client.py")] = files["library_client.py"]
+    files[str(worker)] = worker
+    files[str(ROUTER / "scripts/evidence_worker.py")] = worker
     return files
 
 

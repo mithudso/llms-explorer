@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -44,7 +44,7 @@ class SyncTests(unittest.TestCase):
         (self.repo / "scripts/codex_dr_run.py").write_text("# Codex-only transport\n")
         (self.repo / "scripts/codex_dr_artifacts.py").write_text("# Codex artifacts\n")
         (self.repo / "scripts/research_gate.py").write_text("# Claim-bound gate\n")
-        for name in ("research_claims.py", "research_library.py", "research_provenance.py", "research_artifact.py", "research_transaction.py", "research_library_coordination.py"):
+        for name in ("evidence_worker.py", "research_claims.py", "research_library.py", "research_provenance.py", "research_artifact.py", "research_transaction.py", "research_library_coordination.py"):
             (self.repo / "scripts" / name).write_text("# Evidence provenance\n")
         for skill in sync.SKILLS:
             path = self.sources / skill / "SKILL.md"
@@ -223,20 +223,29 @@ class AdapterTests(unittest.TestCase):
 
     def test_terra_quote_binding_model_reaches_codex_with_low_effort(self):
         command = adapter.build_command(
-            "codex", "gpt-6.1-terra", "low", Path("/run"), Path("/research"), Path("/output"),
+            "codex", "gpt-6.1-terra", "low", Path("/run"), Path("/research"), Path("/output"), catalog_path=Path("/catalog.json"),
         )
         self.assertEqual(command[command.index("--model") + 1], "gpt-6.1-terra")
         self.assertIn('model_reasoning_effort="low"', command)
 
     def test_astra_analysis_model_reaches_codex_with_high_effort(self):
         command = adapter.build_command(
-            "codex", "gpt-6.2-astra", "high", Path("/run"), Path("/research"), Path("/output"),
+            "codex", "gpt-6.2-astra", "high", Path("/run"), Path("/research"), Path("/output"), catalog_path=Path("/catalog.json"),
         )
         self.assertEqual(command[command.index("--model") + 1], "gpt-6.2-astra")
         self.assertIn('model_reasoning_effort="high"', command)
 
+    def test_scout_alone_has_search_and_network(self):
+        args = ("codex", "sonnet", "medium", Path("/run"), Path("/research"), Path("/out"))
+        for scout, tool_free, network in [(False, False, False), (False, True, False),
+                                           (True, False, True), (True, True, False)]:
+            argv = adapter.build_command(*args, source_scout=scout, tool_free=tool_free, catalog_path=Path("/catalog.json"))
+            self.assertEqual('model_catalog_json="/catalog.json"' in argv, not network)
+            self.assertIn('web_search="live"' if network else 'web_search="disabled"', argv)
+            self.assertIn(f"sandbox_workspace_write.network_access={str(network).lower()}", argv)
+
     def test_command_is_isolated_and_tool_free_merge_disables_tools(self):
-        command = adapter.build_command("codex", "sonnet", "max", Path("/run"), Path("/research"), Path("/output"), tool_free=True)
+        command = adapter.build_command("codex", "sonnet", "max", Path("/run"), Path("/research"), Path("/output"), tool_free=True, catalog_path=Path("/catalog.json"))
         self.assertEqual(command[:2], ["codex", "exec"])
         for expected in ("--ignore-user-config", "--ephemeral", "--json", "workspace-write", 'model_reasoning_effort="max"', "mcp_servers={}", "skip_host_skill_discovery", 'web_search="disabled"', "shell_tool"):
             self.assertIn(expected, command)
@@ -400,11 +409,11 @@ class AdapterTests(unittest.TestCase):
                 path.write_text(text)
             shared = SimpleNamespace(run_dir=lambda slug: root / slug, RESEARCH_DIR=root,
                                      atomic_write=atomic_write, _now=lambda: "2026-10-20T00:00:00Z", __file__="/shared/dr_run.py")
-            with patch.object(adapter, "codex_binary", return_value="codex"), patch.object(adapter, "run_worker", return_value=SimpleNamespace(stdout='{"type":"turn.completed","usage":{}}', stderr="model not enabled", returncode=1)):
+            with patch.object(adapter, "codex_binary", return_value="codex"), patch.object(adapter, "codex_model_catalog", return_value=nullcontext(Path("/catalog.json"))), patch.object(adapter, "run_worker", return_value=SimpleNamespace(stdout='{"type":"turn.completed","usage":{}}', stderr="model not enabled", returncode=1)):
                 result = adapter.run_agent(shared, {"slug": "run"}, "gate", "brief", "sonnet", "max", 3, 2)
                 self.assertTrue(result["is_error"])
                 self.assertIn("model not enabled", result["errors"][-1])
-            with patch.object(adapter, "codex_binary", return_value="codex"), patch.object(adapter, "run_worker", side_effect=subprocess.TimeoutExpired("codex", 2, output=b"partial", stderr=b"timeout")):
+            with patch.object(adapter, "codex_binary", return_value="codex"), patch.object(adapter, "codex_model_catalog", return_value=nullcontext(Path("/catalog.json"))), patch.object(adapter, "run_worker", side_effect=subprocess.TimeoutExpired("codex", 2, output=b"partial", stderr=b"timeout")):
                 result = adapter.run_agent(shared, {"slug": "run"}, "probe", "brief", "sonnet", "high", 3, 2)
                 self.assertEqual(result["result"], "timed out after 2s")
                 self.assertEqual((root / "run/agents/probe.events.jsonl").read_text(), "partial")
@@ -499,7 +508,7 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(adaptive["effort"], "medium")
             self.assertEqual(adaptive["probe"], {"model": "gpt-6.1-sol", "effort": "medium", "scout": True})
             self.assertEqual(len(adaptive["briefs"]), 2)
-            self.assertIn("at least 6", Path(adaptive["briefs"][0]).read_text())
+            self.assertIn("INGESTED SOURCES ONLY", Path(adaptive["briefs"][0]).read_text())
             overridden = invoke("research", "adapter-smoke", "--model", "gpt-6-astra", "--effort", "max", "--dry-run")
             self.assertEqual(overridden["probe"]["model"], "gpt-6-astra")
             self.assertEqual(overridden["probe"]["effort"], "max")
@@ -516,7 +525,7 @@ class AdapterTests(unittest.TestCase):
                 self.assertNotIn("WebFetch", brief)
             gate = invoke("gate", "adapter-smoke", "--dry-run")
             self.assertTrue(gate["dry_run"])
-            self.assertIn("Codex web open", Path(gate["brief"]).read_text())
+            self.assertNotIn("Codex web open", Path(gate["brief"]).read_text())
             self.assertFalse((root / "telemetry.jsonl").exists())
             for depth, lane, passes in (("quick", "single", 1), ("saturate", "deep", 2)):
                 slug = "adapter-" + depth

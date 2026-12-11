@@ -175,7 +175,7 @@ def _archived_source(shared, url: str, metadata: dict | None, pin: tuple[str, st
     return receipt, text
 
 
-def _source(shared, url: str, out: Path, fetch: bool, pin: tuple[str, str] | None = None) -> dict:
+def _source(shared, url: str, out: Path, pin: tuple[str, str] | None = None) -> dict:
     metadata = shared.lib_find(url)
     if pin is not None and (not metadata or (metadata.get('id'), metadata.get('sha256')) != pin
                             or not metadata.get('text_path') or not Path(metadata['text_path']).is_file()):
@@ -184,9 +184,6 @@ def _source(shared, url: str, out: Path, fetch: bool, pin: tuple[str, str] | Non
         shared.atomic_write(destination, text)
         return {**snapshot, 'url': url, 'canonical_url': snapshot['url'], 'available': True,
                 'file': str(destination.relative_to(out)), 'chars': len(text)}
-    if (not metadata or not metadata.get("text_path")) and fetch:
-        result = shared.lib_snapshot(url, "docs", "Gate evidence", slug=out.parents[2].name)
-        metadata = shared.lib_find(url) if result.get("ok") else None
     if not metadata or not metadata.get("text_path"):
         return {"url": url, "source_id": shared.source_id(url), "available": False}
     raw = Path(metadata["text_path"]).read_bytes()
@@ -451,7 +448,7 @@ def reusable_judgments(shared, manifest, packet, root):
     return list(reused.values())
 
 
-def prepare(shared, manifest: dict, out: Path, sample=10, refetch_cap: int = 15) -> dict:
+def prepare(shared, manifest: dict, out: Path, sample=10, refetch_cap: int = 0) -> dict:
     if refetch_cap < 0:
         raise ValueError("gate refetch cap must be non-negative")
     errors = []
@@ -468,14 +465,10 @@ def prepare(shared, manifest: dict, out: Path, sample=10, refetch_cap: int = 15)
         shared.atomic_write(out / 'preflight.json', json.dumps({'failures': failures}, indent=2) + '\n')
         raise ValueError("claim preflight failed; repair only listed claims: " + json.dumps(failures)) from error
     sources = {}
-    remaining = refetch_cap
+    # Legacy callers may still supply a cap. Evidence acquisition belongs to scouts.
     for url in sorted({url for row in selected for url in row["sources"]}):
-        cached = shared.lib_find(url)
-        fetch = url not in pins and (not cached or not cached.get("text_path")) and remaining > 0
-        if fetch:
-            remaining -= 1
         try:
-            sources[url] = _source(shared, url, out, fetch, pins.get(url))
+            sources[url] = _source(shared, url, out, pins.get(url))
         except ValueError as error:
             if url not in pins:
                 raise
@@ -681,7 +674,7 @@ assertion and presupposition, including inferences left over from corrected clai
 needs evidence for both attributed positions. Use NO-FACTUAL-ASSERTION only for auxiliary prose
 with no asserted factual content (for example a pure question); explain why and use empty evidence.
 Uncertainty wording does not excuse an unsupported factual premise. Never use this verdict for claims.
-Read the pinned evidence files. Codex web open can provide context, but only pinned source spans can
+Read the pinned evidence files. Only pinned source spans can
 support a verdict. Missing source text means UNVERIFIED; do not invent a quote or silently fetch a
 different version. Check full entailment, numbers, defaults, versions, API routes and permissions.
 For EVERY verdict, each evidence URL must appear in that exact claim's sources list, not merely

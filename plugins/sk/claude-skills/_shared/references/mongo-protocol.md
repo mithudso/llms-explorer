@@ -36,6 +36,26 @@ empty. Frontier re-expansion and pre-dispatch checks recheck only affected
 candidates. An unavailable channel is a recorded dedup gap, not evidence of
 novelty.
 
+## Worker access
+
+Only a designated source scout can discover, download and ingest external sources.
+The coordinator dispatches scouts and persists receipts through the library MCP.
+For analysis (including the first probe), merge, repair, discovery from stored
+material, and writing, dispatch a worker with only ingested evidence. Run
+`python3 <installed SK plugin or router>/scripts/evidence_worker.py --client codex --model MODEL --effort EFFORT`
+with a JSON object on stdin containing `task` and `sources`. Each source identifies
+an ingested `source_id`, `snapshot_sha256`, and half-open Unicode `start` and `end`.
+Select `--client claude` for a Claude worker. Use the same model and effort policy
+as for any other dispatch. The launcher reads exact spans from the library and
+passes them to the child with external tools disabled. It reads the research
+connection from `RESEARCH_MCP_TOKEN` and optional `RESEARCH_MCP_URL`, or from
+`--codex-home DIR`. Pass only source pins and task instructions, never credentials.
+A host-native worker is equivalent only when its actual tools exclude web,
+shell/network access, browsers, web-capable MCP servers and delegation. Never
+perform downstream research in an unrestricted coordinator or fall back to a
+general agent. Record unavailable restricted dispatch and missing evidence in the
+run ledger. With `--no-scout`, continue from the ingested corpus alone.
+
 ## Models by stage
 
 For new dispatches use these defaults when the harness can select the exact
@@ -137,10 +157,10 @@ No provider credentials, bearer tokens or private lease tokens enter artifacts.
 
 ## Sources, claims and trusted completion
 
-Before fetching an exact URL, call `research_source_lookup`; read reusable pinned
+Before a scout fetches an exact URL, it calls `research_source_lookup`; read reusable pinned
 bodies with `research_source_get(source_id, snapshot_sha256, offset, max_chars)`.
 Page to acquire the needed complete text. Reuse a recent applicable readable
-snapshot; reacquire volatile or incomplete evidence. Put each retained fresh body
+snapshot; scouts reacquire volatile or incomplete evidence. Scouts put each retained fresh body
 through `research_source_put`, record its immutable snapshot hash, then link it to
 each relevant concept. A shared scrape earns credit only where its passage is
 relevant. Scout and peer seeds remain leads with original qualification.

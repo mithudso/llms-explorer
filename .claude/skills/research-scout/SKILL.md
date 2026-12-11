@@ -85,7 +85,7 @@ alone. A stale vendored queue is not proof that a concept remains unresearched.
 
 - Check existing scout bundles and the private source library first. If present,
   use `python3 <repo>/scripts/research_library.py search "<distinctive terms>" --top 6 --per-source 1 --brief`.
-  Record library IDs on relevant leads. Do not reconcile, ingest or reindex the
+  Record library IDs on relevant leads. Check freshness and ingest missing original bodies into the
   library from this skill. Cache metadata alone does not establish a read.
 - Use the web tools actually available in Antigravity: search, fetch/open, and
   browser lookup as needed. No particular MCP or provider is required. If no
@@ -124,7 +124,7 @@ deduplication, placement and CVS checks. Do not add candidates to either queue.
 
 ## Save and hand off
 
-Edit only this run's `scout.json`, `prompts.md` and `memory.md`. Checkpoint after
+In addition to writing source snapshots in the private library, edit this run's `scout.json`, `prompts.md` and `memory.md`. Checkpoint after
 each concept: increment `revision`, update `updated_at` and `delta`, preserve
 previous queries/leads, and write the JSON atomically. Keep `memory.md` at the
 same revision with completed work, blockers and exact next steps. One writer
@@ -137,6 +137,7 @@ means the scout handoff is usable; it does not mean the research is complete.
 Never claim exhaustive frontier coverage from a bounded scout pass.
 
 ```bash
+python3 <skill-dir>/scripts/scout.py ingest <run-dir>/scout.json
 python3 <skill-dir>/scripts/scout.py check <run-dir>/scout.json
 python3 <skill-dir>/scripts/scout.py render <run-dir>/scout.json
 ```
@@ -151,6 +152,6 @@ evidence credit. Schema v1.0.0 bundles remain compatible.
 Report the full paths to `scout.json`, `handoff.md` and `memory.md`, the selected
 concept count, readable versus inaccessible leads, proposed concepts, and gaps.
 Recommend the next `/dr` cohort or CFE review without launching either workflow.
-The consumer must lookup/refetch and read source text, qualify origins and
+The consumer must read the ingested source text, qualify origins and
 bind evidence to its own claims before applying its usual gates. Scout queries
-do not replace independent discovery or required negation in the research run.
+do not replace independent evaluation or required negation against the ingested corpus.

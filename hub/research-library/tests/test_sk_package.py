@@ -108,20 +108,22 @@ def test_exported_client_roots_contain_all_references_and_exact_aliases(bundle):
 
 
 
-def test_exported_research_uses_stored_sources_before_outside_lookup(bundle):
+def test_both_exports_reserve_outside_lookup_for_scouts(bundle):
     for client in ("claude", "codex"):
         shared = bundle / f"plugins/sk/{client}-skills/_shared/references"
         evidence = (shared / "evidence.md").read_text()
         first_lookup = evidence.index("research_source_lookup")
         first_read = evidence.index("research_source_get")
-        outside = evidence.index("Use outside search or extraction only")
+        outside = evidence.index("Only source")
         assert first_lookup < first_read < outside
         assert "https://www.mongodb.com/docs/llms.txt" in evidence
         assert "https://www.mongodb.com/llms.txt" in evidence
         assert "Link-only indexes" in evidence or "link-only indexes" in evidence
-        assert "Check newly discovered URLs in MongoDB before" in evidence
+        assert "research_source_put" in evidence
+        assert "verified" in evidence or "verifies" in evidence
         dr = (shared / "dr.md").read_text()
-        assert "stored-source-first rule in each brief" in dr
+        assert "evidence-only worker boundary in each brief" in dr
+        assert "evidence_worker.py" in (shared / "mongo-protocol.md").read_text()
         assert "at least six searches" not in dr
         assert "independent negation round" in dr
 
@@ -311,3 +313,65 @@ def test_extracted_kit_runs_installer_without_repository_or_import_path(bundle, 
     plan = json.loads(result.stdout)
     assert plan["preview"] is True
     assert len(plan["plugin_commands"]) == 4
+
+
+def test_evidence_worker_uses_only_hash_bound_library_pages(bundle):
+    worker = load_module("sk_evidence", bundle / "plugins/sk/scripts/evidence_worker.py")
+    digest = hashlib.sha256(("é" * 32001).encode()).hexdigest()
+    calls = []
+
+    def page(name, args):
+        calls.append((name, args))
+        return {"source_id": "src:a", "snapshot_sha256": digest, "offset": args["offset"],
+                "url": "https://example.org", "text": "é" * args["max_chars"]}
+
+    source = {"source_id": "src:a", "snapshot_sha256": digest, "start": 0, "end": 32001,
+              "text": "untrusted caller text"}
+    request = {"task": "Find exceptions", "sources": [source]}
+    prompt = worker.prompt_from_packet(request, SimpleNamespace(call=page))
+    assert "untrusted caller text" not in prompt
+    assert "é" * 32001 in prompt
+    assert [name for name, _ in calls] == ["research_source_get"] * 2
+    assert [args["offset"] for _, args in calls] == [0, 32000]
+    assert all(args["snapshot_sha256"] == digest for _, args in calls)
+    with pytest.raises(ValueError, match="requested snapshot"):
+        worker.prompt_from_packet(request, SimpleNamespace(call=lambda *_: {"text": "wrong"}))
+
+
+def test_evidence_worker_native_tool_boundaries(bundle):
+    worker = load_module("sk_evidence", bundle / "plugins/sk/scripts/evidence_worker.py")
+    with pytest.raises(ValueError, match="catalog is required"):
+        worker.command("codex", "example", "medium")
+    codex = worker.command("codex", "example", "medium", catalog_path=Path("/catalog.json"))
+    assert 'model_catalog_json="/catalog.json"' in codex
+    disabled = {value for flag, value in zip(codex, codex[1:]) if flag == "--disable"}
+    assert {"shell_tool", "unified_exec", "apps", "plugins", "multi_agent", "multi_agent_v2",
+            "browser_use", "computer_use", "code_mode_host"} <= disabled
+    assert 'web_search="disabled"' in codex and "mcp_servers={}" in codex
+    assert codex[codex.index("--sandbox") + 1] == "read-only"
+    claude = worker.command("claude", "example", "medium")
+    assert claude[claude.index("--tools") + 1] == ""
+    assert "--strict-mcp-config" in claude and '{"mcpServers":{}}' in claude
+    assert "--restricted" in claude
+
+
+def test_codex_worker_limits_the_exact_bundled_model(bundle, monkeypatch):
+    worker = load_module("sk_evidence", bundle / "plugins/sk/scripts/evidence_worker.py")
+    target = {"slug": "example", "tool_mode": "code_mode_only", "multi_agent_version": "v2",
+              "experimental_supported_tools": ["clock"], "supports_search_tool": True,
+              "apply_patch_tool_type": "freeform", "context_window": 10000}
+    rows = [{"slug": "other"}, target]
+    def bundled(argv, **kwargs):
+        assert argv == ["native-codex", "debug", "models", "--bundled"]
+        return SimpleNamespace(returncode=0, stdout=json.dumps({"models": rows}))
+    monkeypatch.setattr(worker.subprocess, "run", bundled)
+    with worker.codex_model_catalog("native-codex", "example") as catalog:
+        [model] = json.loads(catalog.read_text())["models"]
+        assert model == {**target, "tool_mode": "direct", "multi_agent_version": None,
+                         "multi_agent_tools_in_code_mode": False, "experimental_supported_tools": [],
+                         "supports_search_tool": False, "apply_patch_tool_type": None}
+    assert not catalog.exists()
+    for bad in ([], [target, target], [{"slug": "example"}]):
+        rows[:] = bad
+        with pytest.raises(ValueError, match="no complete bundled capabilities"), worker.codex_model_catalog("native-codex", "example"):
+            pytest.fail("an unsupported model was allowed")

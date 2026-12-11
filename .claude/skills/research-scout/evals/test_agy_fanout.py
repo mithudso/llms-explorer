@@ -118,7 +118,13 @@ class Base(unittest.TestCase):
         stub.write_text(STUB.replace("__PYTHON__", sys.executable))
         stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
         self.configure()
-        patcher = mock.patch.dict(os.environ, {"PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "AGY_STUB_CONFIG": str(self.dir / "stub.json"),
+        # All subprocesses, including background scouts, use an isolated source library.
+        library = self.home / ".global-ai-hub/scripts/source_library.py"
+        library.parent.mkdir(parents=True)
+        library.write_text("import json, pathlib\np=pathlib.Path(__file__).with_suffix('.txt')\n"
+                           "p.write_text('fixture source body')\n"
+                           "print(json.dumps({'ok':True,'id':'src:1234','text_path':str(p)}))\n")
+        patcher = mock.patch.dict(os.environ, {"HUB_DIR": str(self.home / ".global-ai-hub"), "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "AGY_STUB_CONFIG": str(self.dir / "stub.json"),
                                                 "HOME": str(self.home), "PRIVACY_DENYLIST": "", "LLMS_EXPLORER_REPO": str(self.repo)})
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -234,7 +240,7 @@ class PrivacyTests(Base):
         hub, checkout = self.home / ".global-ai-hub", self.home / "dev" / "llms-explorer"
         skaas = self.home / ".skaas"
         for folder in (hub, checkout, skaas):
-            folder.mkdir(parents=True)
+            folder.mkdir(parents=True, exist_ok=True)
         (self.cwd / ".privacy-denylist").write_text("# private list\ninitech holdings\n\n")
         (self.repo / ".privacy-denylist").write_text("umbrella labs\n")
         (hub / ".privacy-denylist").write_text("hooli group\n")
@@ -478,6 +484,39 @@ class RunTests(Base):
         self.assertEqual(state["state"], "finished")
         self.assertEqual(state["bundle_status"], "ready")
         self.assertEqual(state["ok"], 3)
+
+    def test_recent_legacy_leads_are_ingested_without_repeating_discovery(self):
+        _, first, _ = run_cli(self.run_args())
+        run_dir = Path(json.loads(first)["run_dir"])
+        path = run_dir / "scout.json"
+        bundle = json.loads(path.read_text())
+        for source in bundle["sources"]:
+            source["library_id"] = None
+            source.pop("snapshot_sha256", None)
+        path.write_text(json.dumps(bundle))
+        concept = bundle["concepts"][0]
+        self.assertEqual(scout.seed_report(concept["name"], concept["parent"], self.root)["seeds"], [])
+        before = self.events()
+        code, result, _ = run_cli(self.run_args())
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(result)["state"], "fresh")
+        self.assertEqual(self.events(), before)
+        self.assertTrue(all(s.get("snapshot_sha256") for s in json.loads(path.read_text())["sources"] if s["access"] != "blocked"))
+
+    def test_failed_ingest_retries_its_leads_without_repeating_discovery(self):
+        helper = self.home / ".global-ai-hub/scripts/source_library.py"
+        helper.write_text("raise SystemExit(1)")
+        code, out, _ = run_cli(self.run_args())
+        self.assertEqual(code, 4)
+        result = json.loads(out)
+        self.assertEqual(result["bundle_status"], "partial")
+        bundle = self.bundle(result)
+        self.assertTrue(any(s.get("ingest_error") for s in bundle["sources"]))
+        before = self.events()
+        code, retry, _ = run_cli(self.run_args())
+        self.assertEqual(code, 4)
+        self.assertEqual(json.loads(retry)["state"], "partial")
+        self.assertEqual(self.events(), before)
 
     def test_fresh_bundle_is_reused_and_stale_or_forced_runs_scout_again(self):
         _, out, _ = run_cli(self.run_args())

@@ -171,10 +171,12 @@ def validate_judgment(output, judgment):
 def call(content, model, effort, destination, timeout):
     destination.mkdir(parents=True, exist_ok=True)
     (destination / 'prompt.txt').write_text(content)
-    with tempfile.TemporaryDirectory(prefix='research-process-comparison-') as temporary:
+    binary = transport.codex_binary() or 'codex'
+    with (tempfile.TemporaryDirectory(prefix='research-process-comparison-') as temporary,
+          transport.codex_model_catalog(binary, transport.map_model(model)) as catalog):
         work = Path(temporary)
         final = destination.resolve() / 'response.json'
-        command = transport.build_command(transport.codex_binary() or 'codex', model, effort, work, work, final, tool_free=True)
+        command = transport.build_command(binary, model, effort, work, work, final, tool_free=True, catalog_path=catalog)
         started = time.monotonic()
         try:
             proc = transport.run_worker(command, content, work, timeout)

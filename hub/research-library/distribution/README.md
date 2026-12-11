@@ -5,9 +5,9 @@ the research corpus or database credentials. Start with [QUICKSTART.md](QUICKSTA
 [TOOLS.md](TOOLS.md) lists both MCP services and their exact tools.
 
 The kit contains a standalone Python client, an optional skill installer, the
-five-file `research-library-mongodb` skill, and four optional research modes:
+seven-file `research-library-mongodb` skill with its pinned-evidence worker, and four optional research modes:
 `dr`, `cfe`, `concept-family-explorer`, and `rabbithole`. The five skills contain
-13 files in total. The remaining files are this guide, the quickstart, tool
+15 files in total. The remaining files are this guide, the quickstart, tool
 reference, installer, client, writer enrollment script, repository license, and integrity/provenance
 manifest. Tokens, client configuration, source bodies, and research state are
 excluded.

@@ -18,8 +18,9 @@ read-only plan: no durable run, scout saves, paid research/judges or index calls
    existing/low/unscored/held/failed row. Reuse this plan for subsequent stages;
    do not rerun discovery simply to move from plan to execution.
 2. **Scout useful authority domains.** Unless `--no-scout`, inspect existing
-   peer/scout seeds and probe likely authority domains for llms files. Follow
-   redirects and the apex fallback. Save unverified URLs, access labels, exact
+   peer/scout seeds and dispatch a scout to probe likely authority domains for llms files.
+   The scout follows redirects and the apex fallback, downloads retained bodies,
+   and ingests them. Save source IDs, snapshot hashes, access labels, exact
    concept/parent provenance and retained/rejected rationale in Mongo. An absent
    or failed scout supplies no seed and never blocks ordinary DR research. A
    scout miss is provisional, and its URLs never count as read evidence. Keep

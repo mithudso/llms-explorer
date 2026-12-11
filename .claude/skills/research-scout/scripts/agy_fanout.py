@@ -598,10 +598,39 @@ def fresh_concepts(concepts, root, days):
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
         for item in doc["concepts"]:
-            if item["status"] == "scouted":
+            linked = [s for s in doc["sources"] if item["id"] in s["concept_ids"] and s["access"] != "blocked"]
+            if item["status"] == "scouted" and linked:
                 found.setdefault((item["name"], item["parent"]), str(path.parent))
     wanted = {(c["name"], c["parent"]) for c in concepts}
     return {key: value for key, value in found.items() if key in wanted}
+
+
+def ingest_reused_leads(reused):
+    """Upgrade a recent URL-only bundle without sending the same discovery job out again."""
+    groups = {}
+    for entry in reused:
+        groups.setdefault(Path(entry["run_dir"]), set()).add((entry["name"], entry["parent"]))
+    gaps = []
+    for run_dir, names in groups.items():
+        with RunLock(run_dir):
+            path = run_dir / "scout.json"
+            doc = scout.read(path)
+            selected = {c["id"] for c in doc["concepts"] if (c["name"], c["parent"]) in names}
+            missing = [s for s in doc["sources"] if selected.intersection(s["concept_ids"])
+                       and s["access"] != "blocked" and not (s.get("library_id") and s.get("snapshot_sha256"))]
+            if missing:
+                scout.ingest_sources({**doc, "sources": missing})
+                failed = [s["url"] for s in missing if s.get("ingest_error")]
+                gaps.extend(failed)
+                if failed:
+                    doc["status"] = "partial"
+                doc["revision"] += 1
+                # Preserve discovery age: upgrading a pin does not rediscover the concept.
+                doc["delta"] = "Source scout ingested existing leads without repeating discovery."
+                write_json(path, doc)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    scout.render(path, doc)
+    return gaps
 
 
 def parse_remote(value):
@@ -915,7 +944,7 @@ def execute(run_dir):
             stop.set()
             status.update(state="interrupted")
             raise
-        summary = merge(run_dir, final=True)
+        summary = merge(run_dir, final=True, acquire_sources=not status.state["fatal"])
         failed = status.state["failed"] + status.state["skipped"]
         state = "failed" if status.state["fatal"] or (status.state["ok"] == 0 and failed) else "finished"
         status.update(state=state)
@@ -932,7 +961,7 @@ def _best_access(a, b):
     return a if ACCESS_RANK[a] <= ACCESS_RANK[b] else b
 
 
-def merge(run_dir, final=False):
+def merge(run_dir, final=False, *, acquire_sources=False):
     """Rebuild scout.json (schema 1.0.0), handoff.md, prompts.md and memory.md from tasks.json and agents/*.json."""
     run_dir = Path(run_dir).resolve()
     tasks_path = run_dir / "tasks.json"
@@ -1097,7 +1126,7 @@ def merge(run_dir, final=False):
             previous = load_json(run_dir / "scout.json")
     revision = (previous["revision"] + 1) if previous and isinstance(previous.get("revision"), int) else 1
     remaining = ["Read the source text of every lead you keep; the access labels are Antigravity observations, not your read receipts.",
-                 "Qualify origin groups and freshness, then run your own discovery and negation rounds before relying on any lead."]
+                 "Qualify origin groups and freshness, then check contrary evidence in the ingested corpus. Send remaining gaps to the source scout."]
     if task_failed or task_pending:
         remaining.append(f"Re-run missing or failed agents: agy_fanout.py run --resume {run_dir} ({len(task_failed)} failed, {len(task_pending)} pending).")
     remaining += refused_note
@@ -1111,6 +1140,20 @@ def merge(run_dir, final=False):
         "queries": queries, "sources": sources, "frontier_candidates": frontier, "remaining_steps": remaining,
     }
     scout.validate(bundle)
+    if acquire_sources:
+        scout.ingest_sources(bundle)
+    elif previous:
+        # Read-only rebuilds preserve the source receipts from the last acquisition.
+        by_url = {s["url"]: s for s in previous.get("sources", [])}
+        for source in sources:
+            prior = by_url.get(source["url"], {})
+            for field in ("library_id", "snapshot_sha256", "ingest_error"):
+                if field in prior:
+                    source[field] = prior[field]
+    gaps = [s["url"] for s in sources if s.get("ingest_error")]
+    if gaps:
+        status = bundle["status"] = "partial"
+        bundle["remaining_steps"].append(f"Source scout must resolve {len(gaps)} acquisition gaps.")
     path = run_dir / "scout.json"
     scout.private_write(path, json.dumps(bundle, indent=2, ensure_ascii=False) + "\n")
     with contextlib.redirect_stdout(io.StringIO()):
@@ -1127,7 +1170,7 @@ def merge(run_dir, final=False):
               f"Blockers: {len(task_failed)} failed, {len(task_pending)} pending, {len(doc.get('refused', []))} refused by the privacy gate.", "",
               "Next:", *[f"- {step}" for step in remaining]]
     scout.private_write(run_dir / "memory.md", "\n".join(memory) + "\n")
-    return {"run_dir": str(run_dir), "scout_json": str(path), "bundle_status": status, "revision": revision,
+    return {"run_dir": str(run_dir), "scout_json": str(path), "bundle_status": status, "revision": revision, "acquisition_gaps": gaps,
             "tasks": {"total": len(doc["tasks"]), "ok": len(task_ok), "failed": len(task_failed), "pending": len(task_pending),
                       "refused": len(doc.get("refused", []))},
             "concepts": {c["name"]: c["status"] for c in concepts}, "sources": len(sources), "frontier_candidates": len(frontier),
@@ -1342,7 +1385,7 @@ def cmd_plan(args):
 def _exit_for(summary):
     if summary.get("fatal"):
         return 5
-    if summary["tasks"]["ok"] == 0 and summary["tasks"]["total"]:
+    if summary.get("acquisition_gaps") or (summary["tasks"]["ok"] == 0 and summary["tasks"]["total"]):
         return 4
     return 0
 
@@ -1372,6 +1415,10 @@ def cmd_run(args):
         if plan["refused"] and not args.skip_refused:
             print(json.dumps({"error": "privacy gate refused tasks; nothing was sent", "refused": plan["refused"]}, indent=2))
             return 3
+        gaps = ingest_reused_leads(plan["reused"])
+        if gaps:
+            print(json.dumps({"state": "partial", "reused": plan["reused"], "unresolved": gaps}, indent=2))
+            return 4
         if not plan["tasks"] and plan["reused"] and not plan["refused"]:
             print(json.dumps({"state": "fresh", "run_dir": None, "reused": plan["reused"],
                               "note": f"every concept has a scouted bundle newer than {args.reuse_days} days; pass --reuse-days 0 to scout again"}, indent=2))

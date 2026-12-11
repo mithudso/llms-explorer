@@ -6,7 +6,7 @@ before creating work. Enumerate related concepts, scored and unscored frontier,
 incomplete concepts and queue pages separately; ranked search is not a census.
 MongoDB holds versioned working drafts, pinned source evidence and fenced leases.
 It does not turn an inherited source, peer seed or draft into verified research.
-The same external discovery, scope, independent-origin and full-assertion gates
+The same scout acquisition, scope, independent-origin and full-assertion gates
 below still apply. Submit `research_finalize` only after recording the complete
 commissioned scope; poll `research_publication_status` for its accepted receipt.
 
@@ -17,12 +17,12 @@ Contention or unavailable coordination fails closed. Existing paused workflows
 and STOP markers remain holds. A missing or disabled configuration leaves the
 local runtime unchanged. Never delete another workflow's reservation to proceed.
 
-All three workflows use `~/.global-ai-hub/research/.library/`. Before web retrieval,
+All three workflows use `~/.global-ai-hub/research/.library/`. For source evidence,
 search `python3 <repo>/.agents/skills/dr/scripts/research_library.py search "<distinctive concept terms>" --top 6 --per-source 1 --brief`.
 Read relevant chunks or `get --id <id> --max-chars 16000`; check `lookup --url <url>`
 for freshness. `/dr source lookup` also checks this same library. Reuse cached
 extracts through `/dr source facts` only when their source content hash is current.
-Ingest new source URLs once per cohort with
+Only a source scout ingests new source URLs, once per cohort, with
 `source_library.py ingest --url <url> --concept <concept> --slug <run> --tier <tier>`.
 Reconcile the index once at a
 cohort boundary with `source_library.py reconcile` to include pages saved by /dr.

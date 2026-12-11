@@ -15,7 +15,7 @@ An orchestrator's bounded brief already supplies confirmed scope.
 | Depth | Concepts per bounded DR run | Sources per concept | Pass contract |
 | --- | --- | --- | --- |
 | `quick` | At most 3 | At least 2 meaningful URLs plus domain authority | One pass; no saturation loop |
-| `standard` | Target 5; at most 8 | At least 3 meaningful URLs plus domain authority | One research/scout pass; one negation round; conditional one follow-up |
+| `standard` | Target 5; at most 8 | At least 3 meaningful URLs plus domain authority | One ingested-evidence analysis pass; one negation round; conditional one follow-up |
 | `saturate` | At most 15 per bounded run | At least 3 meaningful source URLs plus domain authority | Two independent passes per concept, then gap-focused rounds to two empty rounds with source floors met |
 
 These are bounded research-run sizes, not a cap on an entire CFE family or queue.
@@ -24,7 +24,7 @@ an explicit budget. Saturate reserves about 20% of queries for disconfirmation.
 
 Use the [models by stage](mongo-protocol.md#models-by-stage). Initial seeding
 and an analysis probe are separate jobs. The analysis probe can supply the final
-claims, so it uses the analysis model even when it also explores source gaps.
+claims, so it uses the analysis model with only ingested evidence.
 The existing Codex merge and scope-check route uses GPT-6.1 Sol medium.
 
 ## Execute
@@ -37,7 +37,7 @@ The existing Codex merge and scope-check route uses GPT-6.1 Sol medium.
    qualified parent facts and relevant peer/scout seeds. Preserve provenance.
 3. Dispatch bounded workers with exact concept, in/out scope, source seeds,
    domain/URL floors, question coverage and output schema. Include reusable
-   source pins and the stored-source-first rule in each brief. Workers return
+   source pins and the evidence-only worker boundary in each brief. Workers return
    atomic structured claims and complete evidence, not free-form stitched prose. Save
    brief, worker response and attempt receipts in Mongo. Use at most four DR
    research workers in flight; nested CFE runs use its lower run concurrency.
@@ -46,10 +46,9 @@ The existing Codex merge and scope-check route uses GPT-6.1 Sol medium.
    Check applicable stored postmortems, engineering accounts, issues, forums,
    source code or papers for missing mechanisms and independent disconfirmation.
    Record the queries and read pins, tiers seen, candidates and remaining gaps.
-   Use outside discovery only for specific unresolved evidence gaps. There is
-   no external search quota. Follow citation chains to their actual origins
-   and include an independent negation round using applicable stored evidence
-   when available.
+   Send unresolved gaps or missing citation-chain origins to a source scout.
+   Complete the independent negation round against ingested evidence. An
+   incomplete scout handoff leaves a recorded gap.
 5. Run exactly one additional seeded standard pass if unread deeper evidence
    addresses a stated gap, domain/origin or source/unique-claim floors are missed,
    or the scout report is incomplete. The maintained adaptive probe uses eight
