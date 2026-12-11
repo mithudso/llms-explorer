@@ -341,7 +341,7 @@ def create_server(service=None, default_role: str = "read"):
     @tool(read_only=False)
     def research_run_checkpoint(run_id: str, patch: dict, expected_revision: int,
                                 lease_token: str, owner: str, request_id: str = "") -> dict[str, Any]:
-        """CAS-save scope/options/checkpoint state under the coordinator's fenced lease."""
+        """CAS-save a run. Finishing owned saved_research pins also queues independent frontier expansion."""
         return invoke("run_checkpoint", {"run_id": run_id, "patch": patch,
             "expected_revision": expected_revision, "lease_token": lease_token,
             "owner": owner, "request_id": request_id})

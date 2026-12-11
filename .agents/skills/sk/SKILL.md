@@ -48,3 +48,5 @@ A lookup or status request uses read tools and creates no bookkeeping.
 Invoke the separate claim-validation agent after research is saved when a
 veracity audit is wanted. See [claim validation](references/claim-validation.md).
 The researcher proceeds independently.
+
+On a successful finish, the run records an independent [frontier expansion](references/frontier-expansion.md) handoff.

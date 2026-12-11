@@ -160,6 +160,45 @@ def test_deferred_validator_matches_its_instruction_reference(bundle):
         assert "Skip the old reviewer" in protocol
 
 
+def test_frontier_agent_matches_restricted_worker_method(bundle, monkeypatch, tmp_path):
+    import tomllib
+
+    scripts = bundle / "plugins/sk/scripts"
+    monkeypatch.syspath_prepend(str(scripts))
+    worker = load_module("sk_frontier_worker", scripts / "frontier_worker.py")
+    method = (bundle / str(contract.ROUTER) / "references/frontier-expansion.md").read_text()
+    codex = tomllib.loads((bundle / ".codex/agents/frontier-expansion.toml").read_text())
+    claude = (bundle / "plugins/sk/agents/frontier-expansion.md").read_text()
+    assert codex["developer_instructions"] == method
+    assert claude.endswith(method)
+    assert all((bundle / f"plugins/sk/{client}-skills/_shared/references/frontier-expansion.md")
+               .read_text() == method for client in ("claude", "codex"))
+    assert "research_source_get" in worker.TOOLS
+    assert not {"research_source_put", "research_finalize", "research_claim_mutate"} & set(worker.TOOLS)
+
+    rid = "run:" + "a" * 64
+    class Client:
+        def call(self, name, arguments):
+            assert arguments.get("mode") == "frontier-expansion" or arguments.get("run_id") == rid
+            if name == "research_run_get":
+                return {"state": "finished"}
+            assert name == "research_run_list"
+            return {"runs": [{"_id": rid}], "next_after": ""}
+
+    def launch(run_id, url, token, reference, model):
+        assert run_id == rid
+        assert reference == method
+        calls.append(run_id)
+        return 0
+
+    calls = []
+    monkeypatch.setattr(worker, "launch", launch)
+    assert worker.process(Client(), "https://example.test", "token", tmp_path, method, "model", check=True) == 0
+    assert not calls
+    assert worker.process(Client(), "https://example.test", "token", tmp_path, method, "model") == 0
+    assert calls == [rid]
+
+
 def test_reference_drift_requires_explicit_sync(source_repo):
     authoritative = source_repo / str(contract.ROUTER) / "references/dr.md"
     authoritative.write_text(authoritative.read_text() + "\nUpdated method.\n")

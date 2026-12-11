@@ -77,3 +77,12 @@ sources later. In Claude it is loaded with SK; Codex uses the included
 live in their own run. The methods preserve
 STOP markers, holds, other workers, frozen vectors, and the distinction between
 discovery, authorized research, and accepted publication.
+
+A successful research run can queue independent frontier expansion by recording
+its saved concept revisions at finish. The separate agent uses ingested sources,
+records new candidate scopes, and saves planning results in its own MongoDB run.
+An operator can run the included `plugins/sk/scripts/frontier_worker.py` on a
+timer. It starts Codex only for pending expansion work, with web access, shell
+tools, and unrelated MCP servers disabled. The worker consumes the configured
+research MCP connection and only exposes tools required for frontier planning.
+A run can also be handed to the native `frontier-expansion` agent.
