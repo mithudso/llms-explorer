@@ -24,19 +24,14 @@ Use this order for each question, including negation, failure modes and limits.
    the decisive passage and its applicability. Bind to the export's own URL,
    source ID, hash and exact Unicode span when quoting it. A link to a page does
    not establish that its body is stored or that the page supports the claim.
-4. When stored text covers the question, freshness and source floors, use its
-   existing pins directly. Skip web search, opening or fetching an already-read
-   source, and duplicate source writes. Use outside search or extraction only
-   for a recorded gap in readable text, version, freshness, authority,
-   disconfirmation or coverage. Check newly discovered URLs in MongoDB before
-   opening them. Follow the user's network limits and record remaining gaps if
-   outside lookup is unavailable or outside scope.
-
-For example, a stored versioned manual passage can satisfy a behavior question
-and its documented caveat without a web call. An index that only lists a manual
-page can lead you to a stored snapshot of that page. If its body is missing and
-no applicable stored alternative covers the question, seek that specific body
-when outside lookup is authorized.
+4. Use existing pins for every downstream claim and negation check. Only source
+   scouts may search the web, open external links, download pages, or ingest
+   new source bodies. Request a scout for a specific gap in text, version,
+   freshness, authority, disconfirmation or coverage. The scout checks known
+   URLs for reusable snapshots, ingests any needed readable body through
+   `research_source_put`, verifies it by a hash-bound `research_source_get`,
+   and returns source IDs and hashes. A URL, snippet or unverified body remains
+   a lead. If a scout cannot obtain evidence, keep the gap open.
 
 Distinguish meaningful URLs from originating organizations. Mirrors, issue
 trackers, repositories and syndicated copies do not create independent origins.
@@ -50,13 +45,12 @@ Apply both the selected depth's URL floor and the domain's authority floor:
 
 Record source type, originating organization, applicability/version, read status,
 freshness and extraction gaps per concept. Citation chains to one origin count
-once. Broaden discovery twice when a source/authority floor fails; unresolved
+once. Ask scouts to broaden discovery twice when a source/authority floor fails; unresolved
 shortfalls are `insufficient data`, not a lowered floor or invented independence.
 
 Scouts preserve exact concept/parent, source ID/URL, run/revision, bundle hash,
 access labels and retained/rejected rationale. Resolve ambiguous parents against
-the live graph. A malformed or absent scout does not prevent ordinary independent
-discovery. Scout output never replaces required negation or source reading.
+the live graph. If the scout handoff is malformed or absent, continue with ingested material and record unresolved evidence gaps. Scout output never replaces required negation or source reading.
 
 ## Exact v4 bindings
 

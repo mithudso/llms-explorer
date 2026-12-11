@@ -107,12 +107,12 @@ def call(prompt, model, effort, destination, timeout, live=False):
     destination.mkdir(parents=True, exist_ok=True)
     (destination / 'prompt.txt').write_text(prompt)
     transport = load('benchmark_transport', 'codex_dr_run.py')
-    with tempfile.TemporaryDirectory(prefix='research-benchmark-') as work:
+    binary = transport.codex_binary() or 'codex'
+    with (tempfile.TemporaryDirectory(prefix='research-benchmark-') as work,
+          transport.codex_model_catalog(binary, transport.map_model(model)) as catalog):
         work = Path(work)
         output = work / 'final.txt'
-        command = transport.build_command(transport.codex_binary() or 'codex', model, effort, work, work, output, tool_free=not live)
-        if live:
-            command = command[:-1] + ['--disable', 'shell_tool', '-']
+        command = transport.build_command(binary, model, effort, work, work, output, tool_free=True, catalog_path=catalog)
         started = time.monotonic()
         try:
             proc = transport.run_worker(command, prompt, work, timeout)
@@ -143,7 +143,7 @@ def generation_prompt(packet, skill, live):
     return f'''Apply this research-stage contract to {packet['topic']}. {tasks[skill]}
 Explicit test overrides: no persistence, installation, other agents or tree edits.
 Output budget: at most 24 concepts and 36 atomic claims; do not fill a quota.
-{'Use live web search at least once to look for deeper primary sources. Record new URLs and gaps in discoveries. Only the supplied pinned text can support scored claims.' if live else 'Use only the frozen source packet. No tools.'}
+{'Use only the frozen ingested source packet. Record any leads already present in that packet and any gaps for a source scout.' if live else 'Use only the frozen source packet. No tools.'}
 Return JSON only:
 {{"concepts":[{{"id":"c1","name":"...","parent":null}}],
 "claims":[{{"id":"f1","concept_id":"c1","text":"full precise atomic statement","source_id":"S1","quote":"exact contiguous source quote","pass":0}}],
@@ -306,7 +306,7 @@ def cell(out, domain, model, effort, skill, live, timeout):
     if judged['is_error']:
         return {'cell': destination.name, 'failed': 'judge'}
     result = metrics(generated['output'], judged['output'], packet)
-    result.update(domain=domain, skill=skill, model=model, effort=effort, retrieval='live-assisted' if live else 'fixed-evidence',
+    result.update(domain=domain, skill=skill, model=model, effort=effort, retrieval='fixed-evidence-with-scout-requests' if live else 'fixed-evidence',
                   live_search_used=any('search' in tool for tool in generated.get('tools', [])),
                   generation_seconds=generated['seconds'], judge_seconds=judged['seconds'],
                   generation_usage=generated['usage'], judge_usage=judged['usage'],
@@ -330,8 +330,8 @@ def report(out, public, rate_card=None):
                 row['cost_basis'] = {'kind': 'estimate', 'as_of': rate_card['as_of'], 'source_url': rate_card['source_url']}
     write(public / 'comparison.json', rows)
     lines = ['# Multi-domain research canary', '',
-             'One live-assisted trial per domain and configuration. These small samples do not establish a model ranking. Model and effort vary together; this compares configurations.',
-             'Primary text is frozen and hashed for scoring. Live search leads are counted separately.',
+             'One trial per domain and configuration. These small samples do not establish a model ranking. Model and effort vary together; this compares configurations.',
+             'Primary text is frozen and hashed for scoring. Leads are counted separately.',
              'Quality requires full entailment, an atomic unique statement and an exact quote in the supplied packet. A rejected claim is not automatically false.',
              'Astra/high supplies blind judgments; exact quotes and statement bindings are checked deterministically.',
              'Reference facts await human review. Costs remain unknown; tokens are measured. Raw evidence/logs stay private.', '',
@@ -349,7 +349,7 @@ def main():
     parser.add_argument('--private-out', type=Path, required=True)
     parser.add_argument('--public-out', type=Path, default=ROOT / 'docs/research/research-system-hardening-2026-10-22')
     parser.add_argument('--skills', nargs='+', default=['dr'], choices=['dr', 'concept-family-explorer', 'rabbithole'])
-    parser.add_argument('--retrieval', choices=['live', 'fixed'], default='live')
+    parser.add_argument('--retrieval', choices=['live', 'fixed'], default='fixed', help='fixed uses ingested evidence; legacy live also records leads for a scout')
     parser.add_argument('--workers', type=int, default=3)
     parser.add_argument('--timeout', type=int, default=600)
     parser.add_argument('--rate-card', type=Path, help='Optional dated sourced per-million token rates for report estimates')

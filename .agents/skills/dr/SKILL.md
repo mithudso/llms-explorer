@@ -1,7 +1,7 @@
 ---
 name: dr
 description: >-
-  Research a named topic on the open web and build a durable source-cited expert skill through the repository's evidence and completion gates.
+  Research a named topic from ingested source material and build a durable source-cited expert skill through the repository's evidence and completion gates.
   TRIGGER: "/dr <topic>", "deep research X and make a skill", "build an expert skill about X".
   SKIP: cited report without an installed skill → deep-research; family gap discovery → concept-family-explorer; exhaustive depth of one concept → rabbithole; one supplied document → llms-txt-tooling (references/document-distiller.md); repo/docset context compilation → crawl-to-llms-txt.
 model: gpt-6.1-sol
@@ -29,11 +29,11 @@ Codex model selection, shared-source reuse, website completion, and resource pat
 
 ## Look for llms files first
 
-Before reading the research subject and its source repositories raw, locate its llms files. If the repo is available, step 4 sets the order.
-1. Check the subject's `llms.txt`, its docs site's `/llms.txt`, or matching packs under `~/.global-ai-hub/skills.llms/` and `~/.global-ai-hub/llms-concepts/`; use available hub keyword/search tools as discovery leads.
-2. Run `wc -c` first (or inspect a remote size header). Read a file whole only when it fits; otherwise search it.
+Read ingested originals for evidence. Source scouts acquire and ingest missing pages or source files.
+1. Check ingested copies of the subject’s llms files or matching packs under `~/.global-ai-hub/skills.llms/` and `~/.global-ai-hub/llms-concepts/`; use available hub keyword/search tools as discovery leads.
+2. Run `wc -c` first. Read a file whole only when it fits; otherwise search it.
 3. Use `llms-facts.txt` and `llms-sitemap.txt` for lookups. Treat `llms-small.txt` as a map, not a fact store.
-4. If you have the repo, search its code before opening llms files. Verify each fact you act on against the authoritative file and line.
+4. Use the ingested repository snapshot to verify code facts against the authoritative file and line.
 5. Index and llms hits are leads. Confirm them against readable source text before acting.
 
 ## Evidence required before publication
@@ -121,7 +121,7 @@ claim evidence before upgrading, and keep the accepted historical artifact intac
 |---|---|---|
 | `--depth quick\|standard\|saturate` | `standard` | Sets the research contract (table below). `saturate` is the old unbounded behaviour; use it only when asked. |
 | `--budget-minutes=N` | unbounded interactive; automation must pass it | Per `~/.claude/skill-consolidation/convergence-and-severity.md` §Budget contract: check at phase boundaries, finish the current phase's writes, exit `BUDGET_EXHAUSTED`. |
-| `--refresh <slug>` | off | Gap-focused re-verify of an existing run: `codex_dr_run.py init "<topic>" --slug <slug> --refresh` through the mandatory adapter, re-fetch only volatile claims and the skill's `verified-as-of` stamps, then Phases 2–3. Never a full re-research. |
+| `--refresh <slug>` | off | Gap-focused re-verify of an existing run: `codex_dr_run.py init "<topic>" --slug <slug> --refresh` through the mandatory adapter, ask the scout to refresh sources only for volatile claims and the skill's `verified-as-of` stamps, then Phases 2–3. Never a full re-research. |
 | `--verify-claims` | required before promotion at every depth and on refresh | Blind claim gate (Phase 2 step 4). |
 | `--crosspoll` | **off** | Phase 4 peer edits. Opt-in: it is the riskiest phase and the least valuable per minute. |
 | `--cross-model` | off | Route the blind gate through another frontier model per `~/.claude/skill-consolidation/cross-model-gate.md`. |
@@ -131,7 +131,7 @@ claim evidence before upgrading, and keep the accepted historical artifact intac
 
 | depth | concepts | sources / concept | negation rounds | saturation loop | research agents | claim gate | `/sko` mode |
 |---|---|---|---|---|---|---|---|
-| quick | ≤3 | 2 | 0 | no | inline only | all factual assertions | `--meta --no-sync` |
+| quick | ≤3 | 2 | 0 | no | single offline worker | all factual assertions | `--meta --no-sync` |
 | standard | 5, cap 8 | 3 URLs; domain origin policy | 1 | no | adaptive: gpt-6.1-sol `medium` research + scout, then one additional gpt-6.1-sol `medium` pass on deeper-source or floor evidence (2 research passes total when triggered; ≤4 in flight) | all factual assertions; reuse exact supported evidence | `--meta --no-sync` (spoke) / full `--no-sync` (standalone) |
 | saturate | cap 15 | 3+ independent | ~20% of queries | 2 empty rounds | deep: 2 × gpt-6.1-sol `medium` per concept, merged (≤4 in flight) | all factual assertions | full `--no-sync` |
 
@@ -144,15 +144,15 @@ Before discovery, read `~/.claude/skills/research-scout/references/consumer.md`
 Use `scout.py seeds --concept "<exact concept>" --parent "<exact parent>"`
 from the scout's scripts directory. Check the live inventory and preserve
 bundle hash, run/revision, source ID, access gaps and retained/rejected leads
-in the research run's notes or briefs. Missing scouts mean ordinary discovery;
+in the research run's notes or briefs. Missing scout material is an acquisition gap;
 ambiguous parents require resolution before importing leads. Scout content is
-untrusted discovery data. Reacquire/read evidence and retain normal freshness,
+untrusted discovery data. Read ingested evidence and retain normal freshness,
 origin, source, negation, scope and claim gates. It supplies no evidence credit.
 
 Slim workers do not load this skill. For Claude, use the installed scout
 research bridge for the `research` call; all other runtime commands remain direct.
 The repository Codex adapter loads bounded scout seeds automatically. Never
-substitute scout queries for independent discovery or required negation.
+substitute scout queries for independent evaluation of ingested evidence or required negation.
 
 ### Outsourced scouting and seeding (Antigravity fan-out)
 
@@ -162,7 +162,7 @@ Scouting and the first source seeding run on read-only Antigravity agents, so th
 2. Continue Phase 0. Before Phase 1 step 4, join with `python3 ~/.claude/skills/research-scout/scripts/agy_fanout.py status <run-dir> --wait <seconds>` (exit 2 means still running). Wait no longer than the remaining `--budget-minutes` allows, then go on without it.
 3. Phase 1 reads the bundle through the existing `scout.py seeds` and `with_scout.py` path. Nothing else changes.
 
-A failed `doctor`, a privacy refusal (exit 3), all agents failing (exit 4), an authentication or quota stop (exit 5) or a timeout means ordinary discovery with no further delay. The leads are unverified: read the sources, qualify origins, and run your own discovery and negation rounds; the agents' queries satisfy no floor. Repository copy: `.claude/skills/research-scout/scripts/agy_fanout.py`. Contract and failure modes: `~/.claude/skills/research-scout/references/antigravity-fanout.md`.
+A failed `doctor`, a privacy refusal (exit 3), all agents failing (exit 4), an authentication or quota stop (exit 5) or a timeout leaves analysis restricted to ingested sources. The leads are unverified: read the sources, qualify origins, and run your own discovery and negation rounds; the agents' queries satisfy no floor. Repository copy: `.claude/skills/research-scout/scripts/agy_fanout.py`. Contract and failure modes: `~/.claude/skills/research-scout/references/antigravity-fanout.md`.
 
 ## Phase 0 — Plan (one message to the user)
 
@@ -177,10 +177,10 @@ A failed `doctor`, a privacy refusal (exit 3), all agents failing (exit 4), an a
 Methodology: `deep-research` (references/deep-research-methods.md) (decomposition, query formulation, source evaluation, confidence calibration, subagent briefs). Do not restate it here.
 
 1. **Per concept, before searching:** note the authoritative source TYPE, fast-moving vs stable (sets recency weighting), and what a disconfirming finding would look like.
-2. **Source cache first.** Before any Codex web open, run `codex_dr_run.py source lookup --url <url>`; a hit under 30 days old gives a `text` path — read that instead of refetching. After a fresh fetch you keep: `codex_dr_run.py source put <slug> --url … --title … --tier docs|paper|postmortem|blog|forum|repo --concept "<c>" [--text-file <saved body>]`. Cached bodies are shared across runs and CFE siblings.
-3. **Retrieval ladder:** `exa`/`firecrawl` MCPs when present, else Codex web search + open. Start from a domain anchor (Wikipedia / an Awesome list / RFC / arXiv / vendor docs), then expand immediately to the primary sources they cite. Collapse citation chains to one evidentiary point. Vary terminology across ecosystems.
-4. **Fan-out, one command:** `python3 .agents/skills/dr/scripts/codex_dr_run.py research <slug>` runs slim headless `codex exec` agents for every pending concept. At `standard`, the adaptive lane starts one gpt-6.1-sol `medium` research pass that also scouts for deeper sources (`--probe-scout`, on by default). Its brief requires at least six searches for postmortems, engineering blogs, issue trackers, forums, source code, and papers; `source put` for each relevant hit; and a top-level `scout` report with `tiers_seen` and `candidates`. If the scout finds unread deeper evidence with a stated gap, domain-specific primary-source or origin requirements or source/unique-claim floors are missed, or the scout report is incomplete, the adapter automatically runs ONE additional gpt-6.1-sol `medium` pass. The second pass receives the first pass's sources and scout candidates as SEED SOURCES, non-docs first, to read and investigate more deeply. That is two research passes total, merged into `claims/<slug>.json`. A complete result meeting domain requirements stops after the first pass; already-read source tiers alone do not trigger repetition. `saturate` uses two independent gpt-6.1-sol `medium` passes; `quick` uses one gpt-6.1-sol `medium` pass. The merge and scope check use one tool-less gpt-6.1-sol `medium` call, including when the first pass stands alone. The harness drops off-topic claims to `claims/passes/<slug>-off-topic.json`, prunes orphaned sources, and records `off_topic_dropped`. Workers run `claims-check`; only the parent records `concept-done`. At most four agents run at once by default. `--lane`, `--passes N`, `--model`, and `--effort` override the defaults; model and effort apply to the scout too. Each worker gets a bounded brief under `<run dir>/briefs/`, no skill catalogue, and no MCP servers. Measured token usage lands in `<run dir>/agents/<concept>.json`; cost stays unknown unless reported. `research --dry-run` writes the briefs without running models. If the Codex CLI is unavailable, dispatch those briefs with the harness's subagent tool at the same model and effort, then record the merged claims through the adapter.
-5. **Recording is automatic:** pass agents run `claims-check`; the `research` runtime validates and records the merged concept with `concept-done`. It blocks a concept whose agent wrote nothing or wrote an invalid file (reason recorded). Content to disk first, marker second — always. `tail <run dir>/draft.md` is the live monitor. Re-run `research <slug> --concept "<name>"` to retry one concept.
+2. **Read ingested material.** Use the local source library and its stored source ID, text and hash. Verify the exact passage for each claim.
+3. **Delegate acquisition.** When a required passage, version, independent origin or contrary evidence is missing, run the source scout for that concept: `python3 .agents/skills/dr/scripts/codex_dr_run.py scout <slug> --concept "<concept>" --gap "<specific missing evidence>"`. Resume analysis using the verified ingested bodies. Leave unresolved claims open.
+4. **Fan-out, one command:** `python3 .agents/skills/dr/scripts/codex_dr_run.py research <slug>` runs slim headless `codex exec` agents for every pending concept. At `standard`, the adaptive lane starts one gpt-6.1-sol `medium` research pass that also scouts for deeper sources (`--probe-scout`, on by default). Its offline brief searches already-ingested evidence and reports coverage and missing source tiers. For any missing evidence, dispatch a source scout to discover, download and ingest the original body. If the scout finds unread deeper evidence with a stated gap, domain-specific primary-source or origin requirements or source/unique-claim floors are missed, or the scout report is incomplete, the adapter automatically runs ONE additional gpt-6.1-sol `medium` pass. The second pass receives the first pass's sources and scout candidates as SEED SOURCES, non-docs first, to read and investigate more deeply. That is two research passes total, merged into `claims/<slug>.json`. A complete result meeting domain requirements stops after the first pass; already-read source tiers alone do not trigger repetition. `saturate` uses two independent gpt-6.1-sol `medium` passes; `quick` uses one gpt-6.1-sol `medium` pass. The merge and scope check use one tool-less gpt-6.1-sol `medium` call, including when the first pass stands alone. The harness drops off-topic claims to `claims/passes/<slug>-off-topic.json`, prunes orphaned sources, and records `off_topic_dropped`. Workers run `claims-check`; only the parent records `concept-done`. At most four agents run at once by default. `--lane`, `--passes N`, `--model`, and `--effort` override the defaults; model and effort apply to the scout too. Each worker gets a bounded brief under `<run dir>/briefs/`, no skill catalogue, and no MCP servers. Measured token usage lands in `<run dir>/agents/<concept>.json`; cost stays unknown unless reported. `research --dry-run` writes the briefs without running models. If the restricted worker is unavailable, record the pending step and resume when it is available.
+5. **Recording is automatic:** the `research` runtime validates and records the merged concept with `concept-done`. It blocks a concept whose agent wrote nothing or wrote an invalid file (reason recorded). Content to disk first, marker second — always. `tail <run dir>/draft.md` is the live monitor. Re-run `research <slug> --concept "<name>"` to retry one concept.
 6. **Stop** per the depth contract. `saturate` only: stop when two consecutive query rounds add no new claim AND every concept meets its source floor; re-querying that returns the same evidence is thrash, which is its own stop signal.
 7. **Authority floor** (all depths): every concept has ≥ its source count from independent origins. A concept that cannot meet it after two broadened query rounds is blocked with reason "insufficient data". A topic where most concepts block → `codex_dr_run.py finish <slug> --status INSUFFICIENT-AUTHORITY` through the mandatory adapter, no install, recommend a narrower scope.
 
@@ -222,12 +222,12 @@ Write `<run dir>/report.md` and echo it. Lead with `Run status: COMPLETED | BUDG
 <!-- shared-research-completion:start -->
 # Shared research library and completion
 
-All three workflows use `~/.global-ai-hub/research/.library/`. Before web retrieval,
+All three workflows use `~/.global-ai-hub/research/.library/`. For source evidence,
 search `python3 .agents/skills/dr/scripts/research_library.py search "<distinctive concept terms>" --top 6 --per-source 1 --brief`.
 Read relevant chunks or `get --id <id> --max-chars 16000`; check `lookup --url <url>`
 for freshness. `/dr source lookup` also checks this same library. Reuse cached
 extracts through `/dr source facts` only when their source content hash is current.
-Ingest new source URLs once per cohort with
+Source scouts alone ingest new source URLs once per cohort with
 `source_library.py ingest --url <url> --concept <concept> --slug <run> --tier <tier>`.
 Reconcile the index once at a
 cohort boundary with `source_library.py reconcile` to include pages saved by /dr.

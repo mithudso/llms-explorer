@@ -174,7 +174,7 @@ readable contents. Do not inherit the peer's `SUPPORTED` status, multiply one
 publisher into several independent origins, or replace independent external
 discovery and disconfirming searches with peer seeds.
 
-Before fetching a known URL or creating its source record, look up the exact URL:
+Only scouts may fetch a source URL or ingest a new body. All other workers query stored evidence and return gaps to the scout. Before a scout fetches a URL, look up its exact identity:
 
 ```json
 {"tool":"research_source_lookup","arguments":{"url":"https://example.org/research-library-fixture"}}
@@ -183,8 +183,8 @@ Before fetching a known URL or creating its source record, look up the exact URL
 The lookup normalizes the URL and returns its stable source identity, current
 metadata/revision, and snapshot availability without returning source text or
 mutating the library. Read a usable current or explicitly pinned body through
-`research_source_get`. Reuse a fresh applicable snapshot; otherwise fetch the
-source and update using its current source revision. A missing body, unknown
+`research_source_get`. Reuse a fresh applicable snapshot; otherwise request a scout to download and ingest the
+source using its current revision. A missing body, unknown
 freshness, or retired source is not a cache hit with evidence credit.
 
 For that fixture URL before it has been stored, the response is:

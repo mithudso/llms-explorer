@@ -61,10 +61,10 @@ Given subject, find useful/relevant/novel/interesting concepts in its conceptual
 ## Look for llms files first
 
 Before reading the subject family and coverage stores raw, locate its llms files. If the repo is available, step 4 sets the order.
-1. Check the subject's `llms.txt`, its docs site's `/llms.txt`, or matching packs under `~/.global-ai-hub/skills.llms/` and `~/.global-ai-hub/llms-concepts/`; use available hub keyword/search tools as discovery leads.
-2. Run `wc -c` first (or inspect a remote size header). Read a file whole only when it fits; otherwise search it.
+1. Check ingested copies of the subject’s llms files or matching packs under `~/.global-ai-hub/skills.llms/` and `~/.global-ai-hub/llms-concepts/`; use available hub keyword/search tools as discovery leads.
+2. Run `wc -c` first. Read a file whole only when it fits; otherwise search it.
 3. Use `llms-facts.txt` and `llms-sitemap.txt` for lookups. Treat `llms-small.txt` as a map, not a fact store.
-4. If you have the repo, search its code before opening llms files. Verify each fact you act on against the authoritative file and line.
+4. Use the ingested repository snapshot to verify code facts against the authoritative file and line.
 5. Index and llms hits are leads. Confirm them against readable source text before acting.
 
 ## Routing detail
@@ -117,7 +117,7 @@ Before discovery, read `~/.claude/skills/research-scout/references/consumer.md`.
 Run `python3 ~/.claude/skills/research-scout/scripts/scout.py seeds --concept "<exact concept>" --parent "<exact parent>"`
 to inspect validated candidate URLs. Resolve unknown or ambiguous parents against
 the live inventory; do not guess from a slug. No scout is a normal result:
-continue ordinary research. Report malformed bundles and keep other discovery available.
+continue using ingested sources. Report malformed bundles and return gaps to a source scout.
 
 For family discovery, also run
 `python3 ~/.claude/skills/research-scout/scripts/scout.py find --parent "<exact subject>"`.
@@ -126,7 +126,7 @@ novelty and CVS against the live inventory before accepting a proposal as a GAP.
 Pass only relevant seeds and their provenance into each bounded `/dr` brief.
 
 Check live coverage and aliases, source applicability, freshness and originating
-organization. Acquire readable source text yourself; the scout's access label is
+organization. Read the ingested source body and ask the scout for missing material; the scout's access label is
 not your read receipt. Preserve partial, stale, blocked and snippet-only limits.
 Record retained and rejected leads with reasons in this run's private notes or
 briefs, including scout run, revision, bundle hash, source ID and URL. Leave scout

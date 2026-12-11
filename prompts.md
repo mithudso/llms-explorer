@@ -1,5 +1,11 @@
 # Prompts Log
 
+## Prompt v163 — 2026-12-11 scout-only source acquisition
+
+Remove the web search requirement, in fact disable the agents fromn performing a web lookup. The scouts should discover and download the sources and ingest the material. Everything else should only reference ingested material.
+
+Delta from prompt v162 to v163.
+
 ## Prompt v162 — 2026-12-04 research skill routing
 
 > Set the research skills to use the models and effort levels recommended.

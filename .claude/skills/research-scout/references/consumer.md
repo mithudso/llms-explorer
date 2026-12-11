@@ -1,16 +1,18 @@
 # Consume research-scout handoffs
 
+Research workers use ingested source bodies exclusively. A legacy bundle with URL-only leads requires scout ingestion before those pages can be cited. Only the scout performs outside discovery, downloads or refreshes.
+
 Use this before discovery in `/dr`, concept-family-explorer (CFE), and rabbithole.
 The installed helper lives beside research-scout at `scripts/scout.py`. A repository
 copy lives in `.claude/skills/research-scout/`. No scout exists is a normal outcome:
-continue ordinary research. Never block research on a missing, slow or failed scout.
+continue using the ingested corpus and record missing evidence. Never block research on a missing, slow or failed scout.
 
 0. **Outsourced dispatch.** When no scouted bundle newer than 14 days exists for the exact concept and
    parent and `scripts/agy_fanout.py doctor` exits 0, the orchestrator may start the Antigravity fan-out
    described in [antigravity-fanout.md](antigravity-fanout.md) (`run --preset <dr|cfe-seeds|cfe-frontier|
    full-suite|rabbithole> ... --background`; `run` itself skips concepts with a fresh scouted bundle). Do not
    start scouts any other way. Join with `status --wait` only as long as the remaining time budget allows,
-   then continue; a refusal (exit 3), failure, quota stop or timeout means ordinary discovery with no delay.
+   then continue; a refusal (exit 3), failure, quota stop or timeout leaves a scout acquisition gap. Continue using available ingested material.
    The result is a normal bundle, read by steps 1 to 5 below.
 
 1. For a named concept, run `scout.py seeds --concept "<exact concept>" --parent
@@ -26,11 +28,11 @@ continue ordinary research. Never block research on a missing, slow or failed sc
    mechanism, limitation, issue and disagreement sources in Pass 0 and later
    gap-focused passes. Hand out-of-scope siblings to CFE. A scout URL, repeated
    query or repeated source adds no researched novelty by itself.
-4. Lookup/refetch source text, check applicability/freshness and originating
+4. Read ingested source text, check applicability/freshness and originating
    organization, then bind any new claim to readable evidence. `readable` is
    the scout's access observation, not your read receipt. Keep snippet-only,
    blocked, stale and partial observations explicit. Missing/malformed bundles
-   are reported; ordinary discovery remains available.
+   are reported; send the remaining gap to the source scout.
 5. Record retained and rejected leads and why in the research run's existing
    notes/briefs, with scout run, revision, bundle hash, source ID and URL.
    Keep provenance private. Never edit the scout or another research run.

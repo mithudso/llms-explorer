@@ -5,11 +5,17 @@ description: Deepen one concept through its mechanism, parts, limits, failure mo
   depth, or repeated deepening passes; use concept-family-explorer for neighboring
   topics.
 metadata:
-  version: 1.0.1
-  delta: Keep commissioned prompts and continuation in MongoDB
+  version: 1.0.2
+  delta: Restrict external acquisition to source scouts
 ---
 
 # Deepening one MongoDB concept
+
+Only designated source scouts may search the web, download and ingest source
+bodies. All other workers operate on pinned ingested passages using the core
+skill's restricted evidence worker or an equivalent host-enforced tool allowlist.
+Send unresolved evidence gaps to a scout.
+
 
 For authorized persisted research, save the commissioned prompt, scope, coverage ledger, and resumable continuation in MongoDB concept scope/metadata and queue continuation metadata through owned leases and current revisions. Merge existing metadata deliberately before replacement. Read-only requests do not create bookkeeping writes. Client prompt, memory, and research files are not prerequisites.
 
@@ -33,8 +39,8 @@ for existing knowledge, sources, leases, claim changes, scope, and continuation.
 3. For each deepening pass ask: why does each claim hold, what is the mechanism,
    where are its limits, what are the exceptions, who disagrees and why, what did
    the primary source actually say, and how did understanding change over time?
-   Vary terminology and use independent external discovery, primary sources,
-   disconfirming searches, and exact source-cache lookup/read before another fetch.
+   Vary the terminology used to search the ingested primary sources. Check
+   disconfirming passages and ask a scout for any missing authority or text.
    Save only new, relevant atomic claims with immutable source pins and Unicode
    evidence spans. Rephrasing an existing claim counts as zero new information.
 4. Record each pass's new atomic claims divided by total accumulated claims after

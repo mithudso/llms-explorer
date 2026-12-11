@@ -13,13 +13,14 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 ARCHIVE_ROOT = "MongoDB-Research-Coworker-Kit"
 FORMAT = "mongodb-research-coworker-kit/v1"
 CORE = "research-library-mongodb"
 MODES = ("dr", "cfe", "concept-family-explorer", "rabbithole")
 CORE_FILES = (
     "SKILL.md", "agents/openai.yaml", "references/discovery.md",
+    "scripts/evidence_worker.py", "scripts/library_client.py",
     "references/versioned-edits.md", "references/research-and-completion.md",
 )
 DISTRIBUTION = Path("hub/research-library/distribution")
@@ -55,6 +56,8 @@ def source_map() -> dict[str, Path]:
                       "hub/research-library/src/research_library_service/writer_request.py"),
                   "library_client.py": Path("hub/research-library/client/library_client.py")})
     files.update({f"skills/{CORE}/{name}": CANONICAL / name for name in CORE_FILES})
+    files[f"skills/{CORE}/scripts/evidence_worker.py"] = Path("plugins/sk/scripts/evidence_worker.py")
+    files[f"skills/{CORE}/scripts/library_client.py"] = files["library_client.py"]
     for mode in MODES:
         for name in ("SKILL.md", "agents/openai.yaml"):
             files[f"skills/{mode}/{name}"] = DISTRIBUTION / "skills" / mode / name
@@ -138,13 +141,13 @@ def collect(repo: Path) -> dict[str, bytes]:
                        "sha256": hashlib.sha256(raw).hexdigest()},
             "transformations": transforms,
         })
-    if len([name for name in files if name.startswith("skills/")]) != 13:
-        raise ValueError("The kit must contain exactly 13 files across five skills")
+    if len([name for name in files if name.startswith("skills/")]) != 15:
+        raise ValueError("The kit must contain exactly 15 files across five skills")
     validate_links(files)
     manifest = {"format": FORMAT, "version": VERSION,
                 "source_repository": "https://github.com/mithudso/llms-explorer",
                 "source_revision": revision(repo), "files": provenance,
-                "skill_templates": {"version": "1.0.1", "kind": "public-portable-mode-templates"},
+                "skill_templates": {"version": VERSION, "kind": "public-portable-mode-templates"},
                 "excludes": ["credentials", "configuration", "research-corpus", "source-bodies",
                              "runtime-state", "environment-files", "authentication-files"]}
     files["manifest.json"] = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
@@ -174,7 +177,7 @@ def build(repo: Path, output: Path) -> dict:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
     return {"output": str(output), "version": VERSION, "file_count": len(files),
-            "skill_count": 5, "skill_file_count": 13,
+            "skill_count": 5, "skill_file_count": 15,
             "sha256": hashlib.sha256(output.read_bytes()).hexdigest()}
 
 

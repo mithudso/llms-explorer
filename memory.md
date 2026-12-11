@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.208 — 2026-12-11 scout-only source acquisition
+
+Scouts find sources, ingest original bodies and return snapshot pins. Downstream research, quote binding and adversarial verification use the ingested corpus and return unmet evidence needs to the scout. The portable SK and direct Mongo kits ship the restricted evidence worker. Validate both kits, the legacy adapters and the live CLI role boundary before delivery. Delta from v0.22.207. Prompt v163.
+
 ## v0.22.207 — 2026-12-04 research skill routing
 
 The Mongo-native SK skill modes use Terra medium for scouting and seeding, optional Luna low for a second scout, Astra high for analysis and Terra low for quote binding. The trusted claim gate uses Sol medium. The shared Codex adapter accepts the Terra model ID for the standalone binder. Build and verify the SK kit, then compare the loaded Codex and Claude package versions against its manifest. Delta from memory v0.22.206 to v0.22.207. Prompt v162.

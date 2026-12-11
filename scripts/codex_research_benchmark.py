@@ -129,9 +129,10 @@ def call(prompt, model, effort, dest, timeout):
     (dest / "prompt.txt").write_text(prompt)
     mod = adapter()
     started = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="codex-research-bench-") as work:
+    with (tempfile.TemporaryDirectory(prefix="codex-research-bench-") as work,
+          mod.codex_model_catalog("codex", mod.map_model(model)) as catalog):
         output = dest.resolve() / "response.json"
-        cmd = mod.build_command("codex", model, effort, Path(work), Path(work), output, tool_free=True)
+        cmd = mod.build_command("codex", model, effort, Path(work), Path(work), output, tool_free=True, catalog_path=catalog)
         # tool_free also disables shell/web; the prompt contains all evidence.
         try:
             proc = subprocess.run(cmd, input=prompt, text=True, capture_output=True, timeout=timeout, check=False)

@@ -53,8 +53,8 @@ when researching or finalizing concepts.
    Reread current revisions after acquisition. Reparenting also requires the old
    parent. Never split a reciprocal relationship into separate concept patches.
 6. Read existing pinned MongoDB sources and relevant ingested LLMS text first.
-   Use outside lookup only for a recorded evidence gap, within the authorized
-   scope. Reuse adequate snapshots and bind atomic claims to their source URL,
+   Only source scouts may use the web to discover, download and ingest sources.
+   Return recorded evidence gaps to scouts within the authorized scope. Reuse adequate snapshots and bind atomic claims to their source URL,
    source ID, hash, Unicode character span, and exact quote. Use returned IDs
    and revisions in subsequent operations.
 7. Submit ready work through `research_finalize` and follow its asynchronous

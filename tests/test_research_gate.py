@@ -39,6 +39,15 @@ def pinned():
         yield shared, manifest, doc, root / 'attempt', packet, response
 
 
+def test_missing_snapshot_stays_unavailable_with_legacy_refetch_budget(pinned):
+    shared, manifest, doc, root, _, _ = pinned
+    url = doc["claims"][0]["sources"][0]
+    shared.lib_find = lambda _: None
+    shared.lib_snapshot = lambda *args, **kwargs: pytest.fail("gate attempted source acquisition")
+    packet = gate.prepare(shared, manifest, root, sample="all", refetch_cap=15)
+    assert packet["sources"][url]["available"] is False
+
+
 def test_exact_unicode_span_and_deterministic_risk_coverage(pinned):
     *_, root, packet, response = pinned
     assert gate.validate(packet, response, root)['all_supported']

@@ -70,10 +70,10 @@ under that skill; do not restate). Never reimplement Step 2's research mechanics
 ## Look for llms files first
 
 Before reading the subject domain and delegate source material raw, locate its llms files. If the repo is available, step 4 sets the order.
-1. Check the subject's `llms.txt`, its docs site's `/llms.txt`, or matching packs under `~/.global-ai-hub/skills.llms/` and `~/.global-ai-hub/llms-concepts/`; use available hub keyword/search tools as discovery leads.
-2. Run `wc -c` first (or inspect a remote size header). Read a file whole only when it fits; otherwise search it.
+1. Check ingested copies of the subject’s llms files or matching packs under `~/.global-ai-hub/skills.llms/` and `~/.global-ai-hub/llms-concepts/`; use available hub keyword/search tools as discovery leads.
+2. Run `wc -c` first. Read a file whole only when it fits; otherwise search it.
 3. Use `llms-facts.txt` and `llms-sitemap.txt` for lookups. Treat `llms-small.txt` as a map, not a fact store.
-4. If you have the repo, search its code before opening llms files. Verify each fact you act on against the authoritative file and line.
+4. Use the ingested repository snapshot to verify code facts against the authoritative file and line.
 5. Index and llms hits are leads. Confirm them against readable source text before acting.
 
 ## Guard
@@ -121,15 +121,14 @@ budget or quality bar.
    Haiku trial on this exact check produced 4 false negatives in 12 checks, every one from stopping at a literal-path 404,
    which is why the check is scripted.
 5. **Hand off.** The leads are the scout bundle, read through `research-scout`'s `references/consumer.md` (`scout.py seeds`,
-   `with_scout.py`, the repository adapter). Nothing else is cached. `/dr` and CFE reacquire and read every source under their
+   `with_scout.py`, the repository adapter). Scouts ingest source bodies and return the library IDs and hashes. `/dr` and CFE read ingested passages under their
    usual freshness, origin and evidence gates. A scout failure, refusal or timeout skips only that seed and is reported; it
    never blocks family research, and a scout "not found" is provisional, never a fact.
 6. Report the agent count, tokens, refusals and failures, and the probe hit rate (hosts with a fast-path `llms.txt`). All are
    informational; none gates anything below.
 
 **Fallback: Haiku scouts.** Use only when `doctor` fails, `--no-agy` is set, or the fan-out exits 4 or 5. For each selected
-concept identify 1–3 candidate authority domains (from the concept name when it names a product or company, else one quick
-`WebSearch` for "<concept> official docs/site"; a concept with no obvious domain gets no scout pass). Dispatch one Agent per
+concept identify 1–3 candidate authority domains (from the concept name when it names a product or company, else have the source scout resolve "<concept> official docs/site"; a concept with no obvious domain gets no scout pass). Dispatch one Agent per
 concept with a candidate domain, **model: haiku**, at most 4 concurrent, with this brief, verbatim:
    > "Check `<domain>/llms.txt` and `<domain>/llms-full.txt` (WebFetch, not search). A 404 on
    > the literal path is NOT sufficient to report 'not found': follow any redirect to
@@ -139,7 +138,7 @@ concept with a candidate domain, **model: haiku**, at most 4 concurrent, with th
    > shape (spec-conformant / API-first / non-conformant-prose) and note v1-vs-v2 cues per the
    > grammar in `site/src/content/reference/spec.md` (llms-explorer repo). Also run 2-3 quick
    > searches for `<concept>` to list candidate source URLs. Work fast and cheap — this is
-   > throwaway preliminary scouting whose only job is to save the next, heavier research pass
+   > source acquisition. Download and ingest useful original pages and return source IDs and snapshot hashes to save the research pass
    > time; do not verify claims, do not synthesize, just report what you found and where."
 Save the returned URLs, access labels and provenance as a private scout bundle with `research-scout`'s `references/handoff.md`
 and helper; do not use retired `tam_save_url` APIs or invent new cache conventions. Run `probe-llms --host <domain>[,<domain>] --mirror`
@@ -237,8 +236,7 @@ research) → `llms-concept-abstractor` direct. Auditing *this* skill itself →
 ## Edge cases
 
 - **Subject with no web-facing family** (a purely internal or academic subject): `--no-scout`;
-  Steps 1–2 proceed on `/dr`'s normal source ladder (firecrawl/exa/WebSearch), no llms.txt
-  fast path exists and that's expected, not a failure.
+  Steps 1–2 use ingested material. Return any missing passages to the source scout.
 - **CFE exits `SATURATION-DISSENT` or `BUDGET_EXHAUSTED`**: proceed to Steps 3–4 anyway, but
   only over the concepts CFE actually completed — report the incomplete set as CFE reports it,
   never re-run CFE's loop from here.

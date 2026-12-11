@@ -54,12 +54,12 @@ def test_archive_allowlist_reproducibility_hashes_and_portable_skills(source_rep
     result = builder.build(source_repo, first)
     builder.build(source_repo, second)
     assert first.read_bytes() == second.read_bytes()
-    assert result["file_count"] == 21
+    assert result["file_count"] == 23
     with zipfile.ZipFile(first) as archive:
         prefix = builder.ARCHIVE_ROOT + "/"
         files = {name.removeprefix(prefix): archive.read(name) for name in archive.namelist()}
         assert set(files) == installer.PACKAGE_FILES | {"manifest.json"}
-        assert len([name for name in files if name.startswith("skills/")]) == 13
+        assert len([name for name in files if name.startswith("skills/")]) == 15
         assert len([name for name in files if name.endswith("/SKILL.md")]) == 5
         assert "private.env" not in files and "auth.json" not in files
         manifest = json.loads(files["manifest.json"])
@@ -130,7 +130,7 @@ def test_installer_defaults_to_core_and_preserves_other_files(bundle, tmp_path):
     assert result["configuration_changed"] is False
     assert existing.read_text() == "active user skill"
     assert configuration.read_text() == "preserve current settings"
-    assert len(list((target / installer.CORE).rglob("*.*"))) == 5
+    assert len(list((target / installer.CORE).rglob("*.*"))) == 7
     assert not (target / "dr").exists()
 
 
