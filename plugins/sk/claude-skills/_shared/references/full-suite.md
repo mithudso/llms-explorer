@@ -1,4 +1,4 @@
-# Full suite: family research, skills and inspectable packs
+# Full suite: completed family research
 
 Read [mongo-protocol.md](mongo-protocol.md), [evidence.md](evidence.md) and
 [cfe.md](cfe.md); CFE delegates research through [dr.md](dr.md). This orchestrator
@@ -24,51 +24,13 @@ read-only plan: no durable run, scout saves, paid research/judges or index calls
    explicit and continue from stored evidence alone.
 3. **Research the complete selected family.** Execute CFE's bounded fan-out,
    source-sharing cohorts, scoped alias rechecks, re-expansion and stop gates.
-   Store per-concept accepted gate/claim references and incomplete scope. Use the
-   full queue unless explicit budgets stop it. Keep CFE's actual verdict:
-   `BUDGET_EXHAUSTED`, `SATURATION-DISSENT` and map-bounded coverage survive all
-   later successful artifact stages.
-4. **Compile changed qualified concepts.** Call trusted `research_compile` with
-   the exact run and qualified concept IDs. It derives projections from accepted
-   canonical claims and bound gate receipts. Require these members per concept:
-   `llms.txt`, `llms-full.txt`, `llms-small.txt`, `llms-facts.txt`,
-   `llms-vocabulary.txt`, `units.jsonl`, `concept-graph.json`, and a manifest with
-   input/output hashes and claim/gate provenance. Artifacts and receipts live in
-   Mongo; no client local source scope is required. Unqualified or unsupported
-   concepts appear as blocked members, never guessed packs. On refresh, compile
-   only changed exact input bindings and report unchanged packs reused.
-   After an ambiguous timeout, follow [compiler recovery](#compiler-recovery).
-5. **Build the categorical rollup.** Use `rollup=True` with all permitted pack
-   members from this run, retaining exact membership, hashes and citations. With
-   zero valid members, skip the rollup and report zero members with its reason.
-   Do not widen scope or manufacture an empty/placeholder rollup as success.
-6. **Index and inspect coverage per artifact.** Compilation returns indexing
-   `pending`; it does not invoke indexing. When new artifact indexing is
-   authorized and available, call `research_artifact_index(run_id, artifact_ids,
-   expected_revision, lease_token, owner, request_id)` for every required current
-   artifact, including rollup members. Batch at most 16 artifacts and 8 MiB
-   combined UTF-8 text. Save the exact request and returned run revision. Native
-   indexes are asynchronous: on partial coverage, retry that identical request
-   with the same request ID to refresh its census without new writes or research.
-   Advance to the latest run revision before a different batch; stop on conflicts
-   and reconcile. Require each expected unit's exact keyword and semantic
-   coverage receipt (the `coverage` object the index call returns); ready index
-   status or concept search is insufficient.
-   Save each batch's pending/complete status and inputs for direct resume.
-   Keep indexes completed, deferred, blocked or unavailable by layer with an
-   exact reason. Preserve historical vectors byte for byte. A standing embedding
-   pause remains in force; no service is unpaused by this stage. If indexing is
-   paused or unavailable, retain the compiled packs and report the suite partial.
-7. **Audit changed outputs.** Check changed skills and affected hubs for useful
-   routing, capability quality, accurate scope, exact evidence/citation bindings,
-   prompt quality where a skill contains a prompt, and source injection. Inspect
-   generated graph membership and parent/alias lineage. Do not audit or rewrite
-   unrelated existing skills. Save audits in Mongo, including deferred/owed work.
-8. **Report complete accounting.** Save a combined report and stage receipts in
-   Mongo before releasing owned leases. Include scout hits/access gaps, CFE
-   verdict and rates, candidate/queue totals, researched/qualified/withheld
-   concepts, pack IDs/hashes, rollup membership, graph registration, skill audits,
-   keyword and semantic status separately, budgets and the next resumable action.
+   Save completed concepts directly with `research_finalize`. Preserve the
+   cohort census, claims, gaps, scores, stop verdict and recorded revisions.
+4. **Finish the run.** Report saved concepts and separately deferred claim
+   validation. Reconcile the queue and release owned leases. Build new packs
+   only for an explicitly commissioned export. The historical compiler uses
+   existing verified canonical artifacts; saved claim revisions remain usable
+   in native library search.
 
 ## Compiler recovery
 

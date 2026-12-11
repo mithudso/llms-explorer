@@ -57,7 +57,9 @@ novelty.
 
 ## Worker access
 
-Only a designated source scout can discover, download and ingest external sources.
+Only a designated source scout acquires external material during research.
+The separately invoked [claim-validation agent](claim-validation.md) can use the web
+during its later audit.
 The coordinator uses the preflight pins before considering a scout. A restricted
 worker receives applicable ingested passages after preflight and issues no
 lookups itself. Only an unresolved material evidence gap can start a scout
@@ -121,11 +123,9 @@ to this guide's frontmatter.
 | Optional independent second scout | `gpt-6-luna` | `low` |
 | Analysis and any adaptive probe that can produce final claims | `gpt-6.2-astra` | `high` |
 | Quote binding and evidence repair | `gpt-6.1-terra` | `low` |
-| Trusted independent semantic verification | `gpt-6.1-sol` | `medium` |
 
 Scout results remain leads. Use Luna only when an additional scout would help
-fill a material source gap. Keep the trusted gate on the server; client model
-selection cannot set its judge or qualify a claim. Preserve explicit overrides
+fill a material source gap. Keep deferred claim validation independent of research dispatch. Preserve explicit overrides
 for client dispatches and reuse accepted work on resume. Record the actual
 model and effort in the attempt, and report any fallback if the harness lacks
 stage-level selection.
@@ -181,7 +181,7 @@ Checkpoint before dispatch and after each bounded return:
   worker/provider receipts, pass/round for measured loops, and deliverable for
   artifact/audit receipts. A stable key cannot change kind. Each `data` value
   is an object. Keep prior attempts and supersession references. Client ledger
-  labels remain unverified; they do not replace trusted gate receipts.
+  labels remain observations; they do not change saved claims or historical proof.
 - `research_run_ledger(run_id, kind, after, limit)` pages those items;
   `research_artifact_list` pages generated artifacts. Their cursors bind to the
   run revision. New run/item/artifact listings have a maximum page size of 100.
@@ -198,7 +198,7 @@ Checkpoint before dispatch and after each bounded return:
   reports in Mongo before marking their phase done. Record byte hashes, schema
   versions and input artifact references. Use returned artifact IDs. Client
   artifact kinds, hashes and manifests remain unverified draft provenance;
-  trusted compile/finalize receipts alone establish accepted provenance. Never
+  Historical trusted compile receipts establish canonical artifact provenance. Never
   substitute a local path receipt.
 
 Use stable keys such as `candidate:<concept-id>`, `attempt:<concept-id>:<pass>`
@@ -208,41 +208,27 @@ reported. Unknown cost remains unknown. Reuse successful paid work only when
 the exact brief, model/effort, source snapshots and input/output bindings match.
 No provider credentials, bearer tokens or private lease tokens enter artifacts.
 
-## Sources, claims and trusted completion
+## Save research
 
-Before a scout fetches an exact URL, it calls `research_source_lookup`; read reusable pinned
-bodies with `research_source_get(source_id, snapshot_sha256, offset, max_chars)`.
-Page to acquire the needed complete text. Reuse a recent applicable readable
-snapshot; scouts reacquire volatile or incomplete evidence. Scouts put each retained fresh body
-through `research_source_put`, record its immutable snapshot hash, then link it to
-each relevant concept. A shared scrape earns credit only where its passage is
-relevant. Scout and peer seeds remain leads with original qualification.
+Read applicable stored passages and preserve provenance in structured claims.
+Check known URLs before dispatching a scout. Use source IDs, immutable hashes
+and exact spans when available. Keep unresolved scope and evidence gaps visible.
+Existing sourced claims can be reused as stored. Creating or editing a claim
+still checks any exact span supplied with that edit.
 
-Store atomic claims with `research_claim_mutate` (`action` `add`, `update`,
-`replace` or `remove`, with a `lineage_id` for any existing claim) and preserve
-immutable identity and lineage. Link a stored source to a concept with
-`research_source_link` (`source_ref` holds `source_id`, `snapshot_sha256` and an
-optional `rationale`). Follow [evidence.md](evidence.md). Submit each completed
-draft with `research_finalize(concept_id, expected_revision, lease_token, owner,
-request_id)`; read `research_publication_status(job_id)` to the actual terminal
-result. The trusted server runs the maintained evidence/gate/projection path and
-archives private attempt inputs/outputs to Mongo. It may materialize derived
-server scratch for legacy adapters. The client neither supplies a local run
-directory nor declares its own `SUPPORTED`, `COMPLETED` or index qualification
-authoritative.
+Call `research_finalize(concept_id, expected_revision, lease_token, owner,
+request_id)` to save an authored concept and complete its queue entry in the same
+transaction. Read back the concept and check `state: complete` and
+`completion.status: recorded`. The response is immediate. The separate
+`claim_validation: pending` label allows later review, and the originally
+stored claim qualifications and historical receipts stay intact. Release your
+lease and take the next ready concept. Skip the old reviewer, pack construction,
+publication-job polling and new projection steps. Legacy
+`research_publication_status` is for reading old jobs.
 
-After successful qualification, `research_compile(run_id, concept_ids,
-expected_revision, lease_token, owner, rollup=True, request_id)` produces the
-exact qualified current claim projections and Mongo artifact receipts. Send
-batches of at most 100 concept IDs while processing the whole selected family;
-record explicit partial membership across batches. This batch bound is not a
-family cap. Compilation
-withholds unqualified concepts and reports blocked members. Inspect receipt
-details and artifact hashes; a queued job or saved skill alone is not completion.
-Compilation, publication, keyword coverage and semantic coverage are separate
-outcomes. No ordinary concept search establishes index coverage of generated
-artifacts. Preserve historical vectors and any standing embedding/service pause;
-report semantic coverage deferred when it cannot run within authorization.
+Keep [claim validation](claim-validation.md) a separate activity. A later agent
+may check saved claims without reopening the research queue. Preserve all
+existing holds, STOP markers, canonical artifacts and index vectors.
 
 ## Queue continuation
 

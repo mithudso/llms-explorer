@@ -142,6 +142,24 @@ def test_agents_use_first_pass_and_defer_scout_work(bundle):
     assert args.action == "source-preflight"
 
 
+def test_deferred_validator_matches_its_instruction_reference(bundle):
+    import tomllib
+
+    method = (bundle / str(contract.ROUTER) / "references/claim-validation.md").read_text()
+    codex = tomllib.loads((bundle / ".codex/agents/claim-validation.toml").read_text())
+    claude = (bundle / "plugins/sk/agents/claim-validation.md").read_text()
+    assert codex["name"] == "claim-validation"
+    assert codex["developer_instructions"] == method
+    assert claude.endswith(method)
+    assert "may use web search" in method
+    assert "change the research queue" in method
+    for client in ("claude", "codex"):
+        shared = bundle / f"plugins/sk/{client}-skills/_shared/references"
+        protocol = (shared / "mongo-protocol.md").read_text()
+        assert "completion.status: recorded" in protocol
+        assert "Skip the old reviewer" in protocol
+
+
 def test_reference_drift_requires_explicit_sync(source_repo):
     authoritative = source_repo / str(contract.ROUTER) / "references/dr.md"
     authoritative.write_text(authoritative.read_text() + "\nUpdated method.\n")

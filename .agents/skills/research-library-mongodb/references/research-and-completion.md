@@ -1,4 +1,4 @@
-# External research and trusted completion
+# Research and independent claim validation
 
 ## Models by stage
 
@@ -7,8 +7,7 @@ When the harness can select an exact worker model and effort, use GPT-6.1 Terra
 discovery. Use GPT-6 Luna (`gpt-6-luna`) at low for an optional independent
 second scout. Run analysis, including a probe that can supply final claims, on
 GPT-6.2 Astra (`gpt-6.2-astra`) at high. Use GPT-6.1 Terra at low for quote
-binding and repair. Trusted independent semantic verification runs on the server
-with GPT-6.1 Sol (`gpt-6.1-sol`) at medium. Record the actual client settings or
+binding and repair. Claim validation runs separately after research. Record the actual client settings or
 any fallback in the attempt and preserve accepted work on resume.
 
 ## Keep the research method while changing the backend
@@ -121,116 +120,22 @@ Store and read the bound body before calling an extraction complete. Source
 availability, a cache hit, a hash, or a matching keyword supplies no evidence
 credit by itself.
 
-The deterministic integrity gate must pass before paid semantic review: the
-quote must match the pinned body and source, and contain the actual identifiers,
-values, units, negation, version, and scope needed by the assertion. Ask a scout to ingest
-complete rendered HTML, original source/RST, or another readable primary source
-when an extract omits the decisive information. Missing historical bodies remain
-missing; a hash cannot reconstruct them.
+Check factual scope and the integrity of a supplied evidence span when
+authoring or changing a claim. Keep credible conflicts with qualifiers and
+preserve historical verdicts, dates, snapshots and exact identities. An archived
+source locator can identify the version. Use the source text to establish
+what it supports. Record open questions rather than assuming wider coverage.
 
-An independent judge then evaluates whether the passage supports the entire
-assertion, including its applicability and caveats. It cannot overrule failed
-integrity checks. For v4, every new or changed factual assertion needs review;
-reuse a SUPPORTED verdict only for the exact unchanged assertion and evidence
-binding. Preserve v2/v3 historical contracts with their original qualification.
-Never upgrade them by relabeling imported text or borrowing a peer verdict.
+## Save completed research
 
-Keep conflicting claims and both source passages with explicit version, time,
-or scope qualifiers. Do not average disagreement, silently prefer one side,
-lower confidence to bypass a failure, or use absence in an incomplete extract
-as proof of absence. Build rendered prose from canonical claims. New summaries,
-disagreement descriptions, and question premises remain assertions the final
-gate must cover.
+Call `research_finalize` with the exact current revision and owned lease.
+The service immediately records saved sourced research and completes its queue
+row. Read back `state: complete` and `completion.status: recorded`, then release
+the lease and take the next eligible concept. Historical trusted publication
+receipts remain readable.
 
-Repair only failed claim/source pairs, within one bounded evidence repair and a
-fresh bound gate. Retain successful snapshots and paid attempts. Substantive
-remaining dissent withholds the assertion. An unchanged failed packet must not
-receive another paid judgment; allow one malformed-JSON repair. Retry recognized
-transport failures at most twice inside the original deadline.
-
-## Finalize asynchronously
-
-Finish your structured claims and scope assessment before requesting publication.
-The `scope_assessment` must accurately account for the complete commissioned
-scope. `ready_for_full_scope_export: true` is a required attestation, not a way
-to bypass unfinished concepts or the independent gate. Keep budget-stopped or
-incomplete work as drafts with explicit gaps and continuation. Include factual
-summary, disagreements, and open questions in the concept so the trusted bridge
-can gate the complete persisted result.
-
-An unresolved `canonical-family-pending` placement withholds publication. Safely
-reconcile it under all endpoint leases, or make the deliberate working family
-edit authorized by the assignment. The ordinary relation tool records that
-override internally; no client patches an authority flag. Preserve a held
-placement as an incomplete candidate rather than stealing its reservation.
-
-Use your current concept revision and owned lease:
-
-```json
-{"tool":"research_finalize","arguments":{"concept_id":"c:plan-cache-key-applicability","expected_revision":9,"lease_token":"<private returned token>","owner":"agent42-applicability","request_id":"agent42-finalize-1"}}
-```
-
-The trusted service accepts a publication job and hands off the lease. The job
-ID is returned as `_id`, for example:
-
-```json
-{"_id":"pub:0123456789abcdef0123456789abcdef","concept_id":"c:plan-cache-key-applicability","input_revision":9,"status":"queued","phase":"starting"}
-```
-
-Keep the ID and poll with reasonable backoff, continuing independent useful work
-between checks:
-
-```json
-{"tool":"research_publication_status","arguments":{"job_id":"pub:0123456789abcdef0123456789abcdef"}}
-```
-
-Queued or running status is acceptance of work, not completion. Follow the
-returned phase and final result; a failure remains unfinished and must retain
-its draft, source pins, and explicit error/gaps. Do not start a duplicate job
-to escape a slow gate. If a request's response was lost, retry the identical
-finalize request ID to recover that job before doing anything else.
-
-Job states are `preparing`, `queued`, `running`, `completed`, `failed`, and
-`interrupted`. Running phases include `preflight`, `independent-gate`,
-`canonical-promotion`, and `database-promotion`. `interrupted` means the owned
-local worker died; it does not authorize taking another worker's lease. Failure
-responses expose `error_type` without raw source bodies or private diagnostics.
-A completed result identifies `concept_id`, `revision`, `state`, and
-`artifact_sha256`. A failed worker releases its own remaining lease; it cannot
-release a newer owner's lease. A stable private run can reuse unchanged valid
-judgments on a later authorized repair.
-
-The trusted worker uses the maintained repository research adapter, exact claim
-identities and snapshots, deterministic integrity checks, independent semantic
-review, canonical artifact verification, and reader/tree/context/facts projection
-refresh. It chooses server-owned paths; callers supply no shell commands or local
-filesystem paths. Aliases are labels only. If an alias or topic cannot be safely
-represented in the controlled publication mapping, retain the draft and report
-the mapping conflict instead of constructing a fallback path.
-
-After a successful job, call `research_concept_get` again. Require the current
-state `complete`, qualification `verified`, and current completion proof. Record
-the accepted artifact hash, gate outcome, projection result, and resulting
-revision from the returned job/concept evidence. A stale proof, projection
-failure, or later working edit means publication is unfinished for that current
-revision. Preserve a successful historical revision separately.
-
-## Honest stopping conditions
-
-For ordinary `/dr`, finish the commissioned depth and source gates rather than
-claiming saturation. For family exploration, distinguish saturation of the
-enumerated map from the open world: complete accounting and low-yield repeated
-frontier rounds support a bounded coverage statement. Independent corroboration
-and the existing CFE saturation gate still apply when that workflow is used.
-
-For depth, ask why, limits, exceptions, disagreement, primary wording, and history
-on each pass. Track `new_atomic_claims_this_pass / total_claims_after_this_pass`.
-Two consecutive passes below 5% support SATURATED-DEPTH. Claims drifting toward
-neighbors are a boundary breach and become CFE frontier leads. Hitting a budget
-or pass cap is BUDGET_EXHAUSTED, not saturation. Keep that research verdict
-separate from whether the final claim gate and projection publication succeeded.
-
-The user-facing result should state what coverage changed, which evidence was
-accepted, which rows remain held/unscored/incomplete, the publication result,
-and the next continuation. Keep source bodies, private lease tokens, and server
-credentials out of the report.
+The separate claim-validation agent may use public web sources during a later
+audit. It saves per-claim findings in its own run without changing the saved
+concept or reopening the queue. Keep the authored scope, current claims and
+immutable source pins available for that audit. No evidence-pack rebuild,
+independent review or publication-job wait belongs on the research path.

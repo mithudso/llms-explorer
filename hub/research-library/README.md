@@ -125,7 +125,7 @@ directly. The maintained repository scripts, canonical hub/tree layout, an
 available Codex executable and its provider authentication are additional local
 publication dependencies. The current gate requests `gpt-6.1-sol` at `medium`
 effort; `gate_timeout_seconds` is owner-configurable and bounded to 30–3600
-seconds. Keep `publication_enabled: false` until this complete path is tested.
+seconds. This legacy publisher setup applies only to historical operation. Native research finalization uses MongoDB directly.
 
 ## Provision, inspect and import
 
@@ -443,7 +443,7 @@ request IDs and owner labels. This is concurrency control, not per-user tenancy.
 Concept lease tokens are returned only on acquisition/replay to the writer;
 read/list/status outputs omit token values and hashes.
 
-## Publication and protected work
+## Saving research and protecting held work
 
 CRUD persists working drafts. Wording, evidence or source changes invalidate old
 claim qualification/completion. A parent/child link only places a concept in its
@@ -463,16 +463,17 @@ declare a legacy worker abandoned merely because time passed. New leases
 default to 900 seconds and require renewal. Remote owner labels are always
 namespaced `mcp:` so a caller cannot impersonate a trusted `legacy:<run>` holder.
 
-`research_finalize` submits an asynchronous publication job only when
-`publication_enabled` is true. The trusted local worker delegates the lease to
-an internal publication holder and uses a fixed maintained repository adapter.
-It does not accept a remote command or filesystem path. Completion requires the
-canonical artifact, exact claim identities and source evidence, the all-claim
-preflight, an independent semantic gate, current scope accounting, and final
-canonical/website projection receipts. A queued job, a passing structural check,
-or a saved draft alone does not establish publication. Poll
-`research_publication_status` and inspect the final proof. Provider availability
-and the owner-local bridge remain operational dependencies.
+`research_finalize` saves the current sourced concept and completes its queue
+row in MongoDB, using the caller's owned concept revision and lease. Its
+completion receipt is `recorded` and records separate claim validation as
+`pending`. Saving does not invoke the historical publisher or build evidence
+packs. The researcher releases the lease and continues with ready work.
+Historical trusted receipts and job archives stay available through
+`research_publication_status`.
+
+A separate claim-validation agent can audit each saved claim and consult public
+primary sources. It records findings against exact revisions in an independent
+run. Claim review does not reopen the research queue.
 
 The maintained Codex research adapter can join this coordination protocol using
 `RESEARCH_LIBRARY_COORDINATION_CONFIG` or

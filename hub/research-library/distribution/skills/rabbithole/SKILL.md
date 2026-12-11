@@ -5,8 +5,8 @@ description: Deepen one concept through its mechanism, parts, limits, failure mo
   depth, or repeated deepening passes; use concept-family-explorer for neighboring
   topics.
 metadata:
-  version: 1.0.3
-  delta: Look up stored primary evidence first and hand off source gaps asynchronously
+  version: 1.0.4
+  delta: Save sourced research directly and defer independent claim validation
 ---
 
 # Deepening one MongoDB concept
@@ -57,11 +57,9 @@ for existing knowledge, sources, leases, claim changes, scope, and continuation.
    to [concept-family-explorer](../concept-family-explorer/SKILL.md) instead.
 6. Keep the complete accumulated definition, mechanism, history, failures,
    limitations, conflicts, and questions as evidence-bound MongoDB claims/prose.
-   New depth-pass assertions require the same independent gate as the baseline.
-   Request `research_finalize` only when commissioned scope and evidence are ready;
-   follow `research_publication_status` and verify the resulting current proof.
-   If publication is unavailable, keep the full draft and explicit continuation
-   in MongoDB. No client-side file can substitute for accepted publication.
+   Source new claims as they are written.
+   Use `research_finalize` to save sourced claims directly and close the
+   research queue row. Any claim validation later is a separate activity.
 
 Report depth yield per pass, primary evidence, unresolved disputes and source gaps,
 neighbor handoffs, research stop verdict, and the separate publication outcome.

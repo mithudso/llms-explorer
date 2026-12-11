@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.210 — 2026-12-11 deferred claim validation
+
+Native MongoDB finalization records sourced claims and completes the existing queue row without running the legacy publisher or building an evidence pack. Claim validation is a separate, web-enabled per-claim audit with revision-bound receipts. Preserve historical publication and verification evidence. Delta from v0.22.209. Prompt v165.
+
 ## v0.22.209 — 2026-12-11 stored-source preflight
 
 The MongoDB research clients start with separate keyword and semantic lookups and resolve concept links and known URLs to immutable source pins. Scout work is a durable source-request handoff for unresolved gaps. Researchers release the affected concept lease and take ready work while the source is pending. The next worker checks exact pins, active controls and the current revision before resuming. Delta from v0.22.208. Prompt v164.

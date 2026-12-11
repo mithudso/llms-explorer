@@ -67,21 +67,27 @@ def test_queue_recovery_requires_local_admin_and_integer_revision():
                          role="admin", actor="local-admin")
 
 
-def test_publisher_is_fixed_trusted_callback_not_a_remote_command():
+def test_finalize_saves_without_invoking_the_legacy_publisher():
     calls = []
 
-    def publish(store, concept_id, expected_revision, lease_token, owner, actor, request_id=""):
-        calls.append((concept_id, expected_revision, owner, actor))
-        return {"job_id": "publication-1"}
+    class ResearchStore(Store):
+        def finish_research(self, concept_id, expected_revision, lease_token, owner, actor, request_id=""):
+            calls.append((concept_id, expected_revision, owner, actor))
+            return {"completion": {"status": "recorded", "claim_validation": "pending"}}
 
-    service = Service(store=Store(), config={}, bridge={"publish": publish})
+    def obsolete(*args, **kwargs):
+        pytest.fail("Finalization must never dispatch the legacy publisher")
+
+    service = Service(store=ResearchStore(), config={}, bridge={"publish": obsolete})
     args = {"concept_id": "c:x", "expected_revision": 2, "lease_token": "opaque", "owner": "x"}
     with pytest.raises(PermissionError):
         service.dispatch("publish", args, role="read")
-    assert service.dispatch("publish", args, role="write", actor="mcp-writer")["job_id"]
-    assert calls == [("c:x", 2, "x", "mcp-writer")]
     with pytest.raises(TypeError):
         service.dispatch("publish", {**args, "command": ["touch", "forged"]}, role="write")
+    assert service.dispatch("publish", args, role="write", actor="mcp-writer")["completion"] == {
+        "status": "recorded", "claim_validation": "pending",
+    }
+    assert calls == [("c:x", 2, "x", "mcp-writer")]
 
 
 def test_owner_local_transport_preserves_legacy_namespace():

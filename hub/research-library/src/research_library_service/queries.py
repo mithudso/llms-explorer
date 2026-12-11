@@ -536,6 +536,8 @@ class LibraryQueries:
             doc = inventory[concept_id]
             metadata = doc.get("metadata") or {}
             coverage = metadata.get("coverage")
+            if doc.get("state") == "complete" and (doc.get("completion") or {}).get("status") == "recorded":
+                continue
             if doc.get("state") not in {"frontier", "draft"} and coverage not in {
                     "frontier", "container-review", "refresh-review"}:
                 continue
@@ -578,11 +580,12 @@ class LibraryQueries:
             completion = doc.get("completion") or {}
             if doc.get("state") != "complete":
                 reasons.append("not-completed")
-            if completion.get("status") not in {"complete", "verified", "accepted"}:
+            recorded = doc.get("state") == "complete" and completion.get("status") == "recorded"
+            if not recorded and completion.get("status") not in {"complete", "verified", "accepted"}:
                 reasons.append("missing-current-gate-and-projection-proof")
             if completion.get("stale"):
                 reasons.append("stale-gate-binding")
-            if _pending_parent(doc):
+            if not recorded and _pending_parent(doc):
                 reasons.append("canonical-family-pending")
             if concept_id in holds:
                 reasons.append("held-or-in-progress")

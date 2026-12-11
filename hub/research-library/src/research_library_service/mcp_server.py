@@ -52,9 +52,9 @@ def create_server(service=None, default_role: str = "read"):
         "frontiers, sources and peer seeds; preserve their qualification and provenance. "
         "Mutations require a write capability, current revisions and owned research leases. "
         "Keep lease tokens private. Use the same owner label on acquire, renew, release and "
-        "finalize; remote owners are namespaced mcp:. CRUD success is draft persistence, "
-        "not publication. Finalization uses the trusted existing research evidence/gate/"
-        "projection path. Caller-authored SUPPORTED or COMPLETED labels are not authority. "
+        "finalize; remote owners are namespaced mcp:. Finalization saves sourced research "
+        "directly and completes its queue row. Claim validation is a separate later task. "
+        "Caller-authored verdicts do not change claim qualification. "
         "Use research_run_* for durable MongoDB checkpoints, coverage and continuation; "
         "use research_artifact_* for immutable working files and compiled outputs. "
         "A run lease coordinates a run and does not replace per-concept research leases. "
@@ -281,7 +281,7 @@ def create_server(service=None, default_role: str = "read"):
     @tool(read_only=False)
     def research_finalize(concept_id: str, expected_revision: int, lease_token: str,
                            owner: str, request_id: str = "") -> dict[str, Any]:
-        """Submit owned work to the trusted independent gate and canonical completion path."""
+        """Save already-sourced research and complete its queue row. Claim review happens separately."""
         return invoke("publish", {"concept_id": concept_id, "expected_revision": expected_revision,
                                   "lease_token": lease_token, "owner": owner,
                                   "request_id": request_id})
