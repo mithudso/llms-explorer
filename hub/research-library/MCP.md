@@ -342,3 +342,30 @@ cursors bind to a run revision; restart a stale listing before further edits.
 Artifact reads use Unicode character offsets and return `next_offset` and `done`.
 Queue lists support status/stop filters only; topic selection requires an exact
 concept-ID join against the paged topic/family inventory.
+
+
+## Independent research stage queues
+
+A research pipeline uses one `queue` run for the frozen census and separate
+leased runs for each wave. Link a wave with `scope.pipeline_run_id` and
+`scope.pipeline_stage`. Use `research_run_list` with that pipeline ID, a
+stage and `status="planned"` to take work. Read the exact run and acquire its
+lease before starting. Continue with other available work after saving each
+handoff.
+
+- For an evidence gap, write a `source-request:<concept-id>:<question-key>`
+  ledger row with `handoff="source-scout"`, the exact `concept_id`,
+  `concept_revision`, and the evidence `question`. The returned
+  `source_run_id` queues independent sourcing.
+- The scout alone looks up missing public sources. Ingest the entire readable
+  document once, verify the snapshot readback, and finish the scout run with
+  `checkpoint.source_pins` containing `source_id` and `snapshot_sha256`.
+  Its `research_run_id` queues worker research with those exact pins. A
+  scoped research worker rereads the current concept and queue controls.
+- Research finishes by directly saving owned, source-backed claims and
+  checkpointing `saved_research` revision pins. The finish transaction queues
+  both independent claim validation and frontier planning. The result gives
+  their run IDs. The researcher moves on while both stages run.
+- Claim validation can consult public sources and saves its verdicts in its
+  own ledger. Frontier planning uses ingested sources. Neither changes the
+  saved research or starts any new research by itself.

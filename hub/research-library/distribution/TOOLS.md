@@ -47,7 +47,7 @@ discovery also lists writer operations, but a reader token cannot execute them.
 | `research_lease_list` | None |
 | `research_publication_status` | `job_id` |
 | `research_run_get` | `run_id`, `revision=null` |
-| `research_run_list` | `mode=""`, `status=""`, `after=""`, `limit=100` |
+| `research_run_list` | `mode=""`, `status=""`, `after=""`, `limit=100`, `pipeline_run_id=""`, `stage=""` |
 | `research_run_ledger` | `run_id`, `kind=""`, `after=""`, `limit=100` |
 | `research_artifact_get` | `artifact_id`, `offset=0`, `max_chars=16000` |
 | `research_artifact_list` | `run_id`, `kind=""`, `after=""`, `limit=100` |

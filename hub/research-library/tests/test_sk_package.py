@@ -174,7 +174,8 @@ def test_frontier_agent_matches_restricted_worker_method(bundle, monkeypatch, tm
     assert all((bundle / f"plugins/sk/{client}-skills/_shared/references/frontier-expansion.md")
                .read_text() == method for client in ("claude", "codex"))
     assert "research_source_get" in worker.TOOLS
-    assert not {"research_source_put", "research_finalize", "research_claim_mutate"} & set(worker.TOOLS)
+    assert not {"research_source_put", "research_finalize", "research_claim_mutate",
+                "research_run_lease", "research_concept_create"} & set(worker.TOOLS)
 
     rid = "run:" + "a" * 64
     class Client:
@@ -185,18 +186,55 @@ def test_frontier_agent_matches_restricted_worker_method(bundle, monkeypatch, tm
             assert name == "research_run_list"
             return {"runs": [{"_id": rid}], "next_after": ""}
 
-    def launch(run_id, url, token, reference, model):
+    def complete_run(client, run_id, url, token, reference, model):
         assert run_id == rid
         assert reference == method
         calls.append(run_id)
         return 0
 
     calls = []
-    monkeypatch.setattr(worker, "launch", launch)
+    monkeypatch.setattr(worker, "complete_run", complete_run)
     assert worker.process(Client(), "https://example.test", "token", tmp_path, method, "model", check=True) == 0
     assert not calls
     assert worker.process(Client(), "https://example.test", "token", tmp_path, method, "model") == 0
     assert calls == [rid]
+
+
+def test_frontier_worker_host_applies_only_scoped_candidate_rows(bundle, monkeypatch):
+    scripts = bundle / "plugins/sk/scripts"
+    monkeypatch.syspath_prepend(str(scripts))
+    worker = load_module("owned_frontier_worker", scripts / "frontier_worker.py")
+    rid = "run:" + "b" * 64
+    pin = {"source_id": "src:" + "a" * 16, "snapshot_sha256": "c" * 64}
+    proposal = {"name": "Example candidate", "parent_id": "c:seed", "description": "Supported scope",
+                "rationale": "Distinct nearby mechanism", "status": "candidate", "source_pins": [pin]}
+    calls = []
+
+    class Client:
+        def call(self, name, args):
+            return {"research_run_get": {"revision": 1, "scope": {"saved_research": [
+                        {"concept_id": "c:seed", "revision": 2}]}},
+                    "research_concept_get": {"_id": "c:seed"},
+                    "research_source_get": pin, "research_search": {"hits": []}}[name]
+
+    def write(client, name, arguments):
+        calls.append((name, arguments))
+        return {"lease_token": "private", "id": "c:example-candidate", "run": {"revision": 2}}
+
+    monkeypatch.setattr(worker, "write", write)
+    monkeypatch.setattr(worker, "launch", lambda *args: {"summary": "Finished", "rows": [proposal]})
+    worker.complete_run(Client(), rid, "https://example.test", "bearer", "method", "model")
+    assert [name for name, _ in calls] == ["research_run_lease", "research_concept_create",
+        "research_run_item_put", "research_run_checkpoint", "research_run_lease"]
+    assert calls[-1][1]["action"] == "release"
+    assert calls[-2][1]["patch"]["state"] == "finished"
+
+    calls.clear()
+    proposal["parent_id"] = "c:unrelated"
+    worker.complete_run(Client(), rid, "https://example.test", "bearer", "method", "model")
+    assert [name for name, _ in calls] == ["research_run_lease", "research_run_item_put",
+                                         "research_run_checkpoint", "research_run_lease"]
+    assert calls[1][1]["data"]["status"] == "needs-scope-review"
 
 
 def test_reference_drift_requires_explicit_sync(source_repo):

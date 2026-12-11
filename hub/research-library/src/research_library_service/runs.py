@@ -26,6 +26,9 @@ from .models import (
 
 RESEARCH_MODES = frozenset({"dr", "cfe", "rabbithole", "full-suite", "queue"})
 RUN_MODES = RESEARCH_MODES | {"frontier", "frontier-expansion", "claim-validation"}
+PIPELINE_STAGES = frozenset({"stored-source-preflight", "eligibility-review", "draft-repair",
+                             "legacy-reconciliation", "reuse-recheck", "source-scout", "research-ready",
+                             "claim-validation", "frontier-expansion"})
 RUN_STATES = frozenset({"planned", "running", "paused", "blocked", "finished", "failed"})
 ITEM_KINDS = frozenset({"coverage", "pass", "round", "attempt", "question", "deliverable", "selection"})
 MAX_RUN_BYTES = 256 * 1024
@@ -332,7 +335,7 @@ class ResearchRunStore:
         return {label: rows, "next_after": self._cursor(scope, generation, rows[-1]["_id"])
                 if more and rows else "", "revision": generation}
 
-    def run_list(self, mode="", status="", after="", limit=100):
+    def run_list(self, mode="", status="", after="", limit=100, pipeline_run_id="", stage=""):
         if (not isinstance(mode, str) or not isinstance(status, str)
                 or mode and mode not in RUN_MODES or status and status not in RUN_STATES):
             raise ValueError("Invalid run listing filter")
@@ -341,8 +344,84 @@ class ResearchRunStore:
             query["mode"] = mode
         if status:
             query["state"] = status
-        return self._page(self.runs, query, ["runs", mode, status], self._catalog(), after,
-                          limit, "runs", self._catalog)
+        if pipeline_run_id:
+            query["scope.pipeline_run_id"] = _identity(pipeline_run_id, "run:")
+        if stage:
+            if not isinstance(stage, str) or stage not in PIPELINE_STAGES:
+                raise ValueError("Invalid research pipeline stage")
+            query["scope.pipeline_stage"] = stage
+        scope = ["runs", mode, status]
+        if pipeline_run_id or stage:
+            scope.extend([pipeline_run_id, stage])
+        return self._page(self.runs, query, scope, self._catalog(), after, limit, "runs", self._catalog)
+
+    def _pipeline_job(self, parent, pipeline_id, stage, key, data, actor, session):
+        pipeline = self._get(_identity(pipeline_id, "run:"), session)
+        if pipeline["mode"] != "queue":
+            raise ValueError("A research pipeline must be anchored to a queue run")
+        state = "planned" if pipeline["state"] in {"planned", "running"} else "paused"
+        rid = "run:" + digest(["research-pipeline", pipeline_id, stage, key])
+        if self._claim(self.runs, rid, session) is None:
+            self._save({"_id": rid, "mode": stage if stage == "claim-validation" else "queue",
+                        "subject": parent["subject"], "owner": stage, "state": state,
+                        "scope": {**data, "pipeline_run_id": pipeline_id, "pipeline_stage": stage,
+                                  "parent_run_id": parent["_id"], "parent_revision": parent["revision"]},
+                        "options": {}, "checkpoint": {}, "prompt": "Process the scoped " + stage + " handoff."},
+                       None, actor, session)
+        return rid
+
+    def _queue_source_gap(self, run, key, data, actor, session):
+        pipeline_id = (run.get("scope") or {}).get("pipeline_run_id")
+        if not pipeline_id or data.get("handoff") != "source-scout":
+            return {}
+        if run["mode"] not in RESEARCH_MODES or not key.startswith("source-request:"):
+            raise ValueError("Source handoff requires a research source-request row")
+        cid = concept_id(data.get("concept_id"))
+        rev = revision(data.get("concept_revision"))
+        question = text(data.get("question"), "source request", 8000)
+        rid = self._pipeline_job(run, pipeline_id, "source-scout", [run["_id"], key],
+                                 {"concept_id": cid, "concept_revision": rev, "question": question,
+                                  "source_request_item": "item:" + digest([run["_id"], key])},
+                                 actor, session)
+        return {"source_run_id": rid}
+
+    def _finish_pipeline_stage(self, saved, expansion_id, actor, session):
+        scope = saved.get("scope") or {}
+        pipeline_id = scope.get("pipeline_run_id")
+        if not pipeline_id or saved["state"] != "finished":
+            return {}
+        if expansion_id:
+            # The frontier scheduler has already verified these run-owned immutable pins.
+            pins = self._get(expansion_id, session)["scope"]["saved_research"]
+            rid = self._pipeline_job(saved, pipeline_id, "claim-validation", saved["_id"],
+                                     {"saved_research": pins}, actor, session)
+            return {"validation_run_id": rid}
+        if saved["mode"] != "queue" or scope.get("pipeline_stage") != "source-scout":
+            return {}
+        pins = (saved.get("checkpoint") or {}).get("source_pins")
+        if not pins:
+            return {}
+        if not isinstance(pins, list) or len(pins) > 64:
+            raise ValueError("A source handoff requires a bounded list of snapshot pins")
+        snapshot_ids = set()
+        for pin in pins:
+            if not isinstance(pin, dict) or set(pin) != {"source_id", "snapshot_sha256"}:
+                raise ValueError("Source handoff requires exact stored snapshot pins")
+            sid, sha = pin["source_id"], pin["snapshot_sha256"]
+            if (not isinstance(sid, str) or not re.fullmatch(r"src:[0-9a-f]{16}", sid)
+                    or not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha)):
+                raise ValueError("Invalid source handoff snapshot identity")
+            snapshot_ids.add(f"{sid}@{sha}")
+        rows = self.store.snapshots.find(self._owned({"_id": {"$in": list(snapshot_ids)}}),
+                                         session=session, projection={"_id": 1})
+        if sum(1 for _ in rows) != len(snapshot_ids):
+            raise Conflict("Source handoff references a snapshot that has not been ingested")
+        concept = concept_id(scope.get("concept_id"))
+        rev = revision(scope.get("concept_revision"))
+        rid = self._pipeline_job(saved, pipeline_id, "research-ready", saved["_id"],
+            {"concept_id": concept, "concept_revision": rev, "source_pins": pins,
+             "question": scope.get("question", "")}, actor, session)
+        return {"research_run_id": rid}
 
     def _schedule_frontier_expansion(self, saved, actor, session):
         """Create one independent planning run per successful research run."""
@@ -373,6 +452,9 @@ class ResearchRunStore:
             raise Conflict("Frontier handoff pin was not saved by this research run")
         scope = {"parent_run_id": saved["_id"], "parent_revision": saved["revision"],
                  "saved_research": [{"concept_id": cid, "revision": rev} for cid, rev in selected.items()]}
+        pipeline_id = (saved.get("scope") or {}).get("pipeline_run_id")
+        if pipeline_id:
+            scope.update(pipeline_run_id=pipeline_id, pipeline_stage="frontier-expansion")
         self._save({"_id": rid, "mode": "frontier-expansion", "subject": saved["subject"],
                     "owner": "frontier-expansion", "state": "planned", "checkpoint": {},
                     "options": {}, "scope": scope,
@@ -401,7 +483,8 @@ class ResearchRunStore:
             self._reserve_catalog_revision(rid, session)
             saved = self._save({**old, **patch}, old, actor, session)
             expansion_id = self._schedule_frontier_expansion(saved, actor, session)
-            return {"run": saved, **({"frontier_run_id": expansion_id} if expansion_id else {})}
+            downstream = self._finish_pipeline_stage(saved, expansion_id, actor, session)
+            return {"run": saved, **({"frontier_run_id": expansion_id} if expansion_id else {}), **downstream}
         return self.store._mutate("run_checkpoint", self._fenced_payload(lease_token,
             run_id=rid, patch=patch, expected_revision=expected_revision, owner=owner),
             actor, request_id, change)
@@ -479,7 +562,9 @@ class ResearchRunStore:
                 self.run_items.insert_one(row, session=session)
             self.item_versions.insert_one({**copy.deepcopy(row), "_id": f"{iid}@{row['revision']}",
                 "item_id": iid, "actor": actor, "content_sha256": digest(row)}, session=session)
-            return {"item": row, "run": self._save(old, old, actor, session)}
+            saved = self._save(old, old, actor, session)
+            downstream = self._queue_source_gap(saved, key, data, actor, session)
+            return {"item": row, "run": saved, **downstream}
         return self.store._mutate("run_item_put", self._fenced_payload(lease_token,
             run_id=rid, key=key, kind=kind, data=data, expected_revision=expected_revision, owner=owner),
             actor, request_id, change)

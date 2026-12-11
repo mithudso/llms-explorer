@@ -298,9 +298,10 @@ def create_server(service=None, default_role: str = "read"):
 
     @tool()
     def research_run_list(mode: str = "", status: str = "", after: str = "",
-                          limit: int = 100) -> dict[str, Any]:
-        """Page saved research modes and continuation state without starting work."""
-        return invoke("run_list", {"mode": mode, "status": status, "after": after, "limit": limit})
+                          limit: int = 100, pipeline_run_id: str = "", stage: str = "") -> dict[str, Any]:
+        """Page saved runs or a specific pipeline stage queue without starting work."""
+        return invoke("run_list", {"mode": mode, "status": status, "after": after, "limit": limit,
+                                   "pipeline_run_id": pipeline_run_id, "stage": stage})
 
     @tool()
     def research_run_ledger(run_id: str, kind: str = "", after: str = "",
