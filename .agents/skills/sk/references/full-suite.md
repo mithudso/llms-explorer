@@ -13,19 +13,15 @@ read-only plan: no durable run, scout saves, paid research/judges or index calls
 
 ## Stages
 
-1. **Plan once.** Frame and score through CFE, then freeze the complete candidate
-   ledger, questions, queue and stage plan in one owned run. Preserve every
+1. **Plan once.** Run stored-source preflight first. Frame and score through CFE,
+   then freeze the complete candidate ledger, questions, queue and stage plan in one owned run. Preserve every
    existing/low/unscored/held/failed row. Reuse this plan for subsequent stages;
    do not rerun discovery simply to move from plan to execution.
-2. **Scout useful authority domains.** Unless `--no-scout`, inspect existing
-   peer/scout seeds and dispatch a scout to probe likely authority domains for llms files.
-   The scout follows redirects and the apex fallback, downloads retained bodies,
-   and ingests them. Save source IDs, snapshot hashes, access labels, exact
-   concept/parent provenance and retained/rejected rationale in Mongo. An absent
-   or failed scout supplies no seed and never blocks ordinary DR research. A
-   scout miss is provisional, and its URLs never count as read evidence. Keep
-   scouting bounded; preserve the client's current model defaults rather than
-   copying obsolete Haiku-low assumptions.
+2. **Use stored primary sources.** Read applicable hash-bound snapshots and
+   relevant ingested publisher catalogs. Queue only unresolved evidence gaps through the
+   [nonblocking scout handoff](mongo-protocol.md#nonblocking-scout-handoff).
+   Continue with ready concepts immediately. With `--no-scout`, leave gaps
+   explicit and continue from stored evidence alone.
 3. **Research the complete selected family.** Execute CFE's bounded fan-out,
    source-sharing cohorts, scoped alias rechecks, re-expansion and stop gates.
    Store per-concept accepted gate/claim references and incomplete scope. Use the

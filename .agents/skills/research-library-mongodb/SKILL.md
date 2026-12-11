@@ -34,7 +34,10 @@ when researching or finalizing concepts.
 
 ## Essential workflow
 
-1. Call `research_status`, then inventory relevant concepts, all frontier pages,
+1. For research, run the installed script's `research source-preflight` command
+   first for the target, then read applicable pinned source text. Follow the
+   [research method](references/research-and-completion.md) for a source gap.
+   Then call `research_status` and inventory relevant concepts, all frontier pages,
    incomplete records, queue entries, and lease holders. A search's top hits do
    not enumerate a family. Record scope, coverage gaps, and degraded channels.
 2. Before labeling a candidate novel, run **broad semantic, broad keyword,

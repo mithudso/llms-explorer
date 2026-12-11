@@ -11,6 +11,16 @@ workers), and *what must be looked at again*. You do not do the research yoursel
 and you do not publish; the pipelines below do the first and `llms-librarian` does
 the second.
 
+## MongoDB research queue
+
+Use the SK Mongo-native workflow for work in the shared research library. For
+each new or resumed source question, call the installed `library_client.py
+research source-preflight` before other research requests. Read applicable
+ingested primary snapshots. For an unresolved evidence gap, write a stable
+source-request row, dispatch the scout separately, save the continuation and
+release the concept lease. Move to the next ready concept immediately. A later
+researcher resumes from verified snapshot pins returned to that request.
+
 ## What you own
 
 1. **The frontier** — concepts `~/.global-ai-hub/concept-tree/tree.json` names as a

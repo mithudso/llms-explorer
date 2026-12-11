@@ -13,7 +13,26 @@ create a run, lease, concept, source, queue item or artifact. Plan from current
 inventory and available evidence, and label unverified discovery leads. A dry run
 does not call paid research or semantic judges and is not a resumable checkpoint.
 
-For authorized research, use `research_status`, `research_run_list`,
+For authorized research, the first research operation for each new or resumed
+question is the installed read-only script:
+
+```sh
+python3 <installed-skill-or-plugin>/scripts/library_client.py research source-preflight "exact topic or question"
+```
+
+Use `--topic-id` for a known family and repeat `--url` for known document URLs.
+The script runs separate keyword and semantic lookups and resolves matching
+concepts and known URLs to stored snapshot pins. It reads the connection from
+`RESEARCH_MCP_TOKEN` and optional `RESEARCH_MCP_URL`, or use the global
+`--codex-home DIR` option before `research` for an approved local connection.
+Read matching primary passages through hash-bound `research_source_get`.
+The shortlist is discovery only and cannot satisfy the later full dedup or source
+coverage checks. An inconclusive channel or empty bounded result is not proof of
+absence. If the script cannot run, make the two native library searches first
+and read their linked source pins. Return an explicit library access gap when
+neither entry point works.
+
+Then use `research_status`, `research_run_list`,
 `research_queue_list`, `research_frontier` and `research_incomplete` as appropriate
 to find exact prior work, ownership, holds and continuation. Inspect candidate
 runs with `research_run_get` before creating another. An explicit `--resume
@@ -39,7 +58,10 @@ novelty.
 ## Worker access
 
 Only a designated source scout can discover, download and ingest external sources.
-The coordinator dispatches scouts and persists receipts through the library MCP.
+The coordinator uses the preflight pins before considering a scout. A restricted
+worker receives applicable ingested passages after preflight and issues no
+lookups itself. Only an unresolved material evidence gap can start a scout
+handoff.
 For analysis (including the first probe), merge, repair, discovery from stored
 material, and writing, dispatch a worker with only ingested evidence. Run
 `python3 <installed SK plugin or router>/scripts/evidence_worker.py --client codex --model MODEL --effort EFFORT`
@@ -56,6 +78,37 @@ perform downstream research in an unrestricted coordinator or fall back to a
 general agent. Record unavailable restricted dispatch and missing evidence in the
 run ledger. With `--no-scout`, continue from the ingested corpus alone.
 
+## Nonblocking scout handoff
+
+1. Record the exact unanswered question or scope in a stable `research_run_item_put`
+   coverage row, keyed `source-request:<concept-id>:<question-key>`, under the run
+   lease. Include the concept revision, needed passage/version/origin, evaluated
+   pins, preflight and catalog outcome, and `status: requested`. On resume,
+   reread existing rows by that key and reuse the request. A detected library
+   outage remains an access blocker until stored-source discovery can run.
+2. Dispatch a designated scout in a separate background task when available.
+   Supply the run ID and request key. Save the task/worker identifier and
+   `status: dispatched` only after the launch is acknowledged. If the client
+   cannot dispatch asynchronously, leave the durable request available for a
+   scout to claim later. Use the ledger key as the dispatch idempotency key
+   when the scheduler supports it. After an ambiguous launch, reconcile the
+   existing task before initiating another one.
+3. Save the researcher's partial work and next action as `awaiting_sources`.
+   Release the affected concept lease and continue with the next ready concept.
+   If none is ready, end the researcher turn with the saved continuation. Never
+   wait on the scout, poll its task, or block other work while it sources.
+   Check source-request rows at the next normal dispatch cycle and prioritize
+   ready rows alongside other eligible work.
+4. The scout rechecks stored snapshots before web retrieval, downloads needed
+   complete originals once, ingests each retained body, and verifies its full
+   hash-bound readback. It returns source IDs, URLs, and hashes to the coordinator.
+   Record `status: ready` with pins or `status: insufficient` with the remaining
+   gap on the same row. Only a current run-lease owner updates the ledger. A
+   scout without that lease sends the result back to the coordinator or a later
+   run-lease owner. A later researcher reruns preflight using returned URLs,
+   reads those exact pins, rechecks ownership and the current concept revision,
+   then resumes from the checkpoint. Preserve accepted work and attempts.
+
 ## Models by stage
 
 For new dispatches use these defaults when the harness can select the exact
@@ -64,7 +117,7 @@ to this guide's frontmatter.
 
 | Stage | Model ID | Reasoning effort |
 | --- | --- | --- |
-| Source scouting, initial seeding, and frontier discovery | `gpt-6.1-terra` | `medium` |
+| Gap-only source scouting | `gpt-6.1-terra` | `medium` |
 | Optional independent second scout | `gpt-6-luna` | `low` |
 | Analysis and any adaptive probe that can produce final claims | `gpt-6.2-astra` | `high` |
 | Quote binding and evidence repair | `gpt-6.1-terra` | `low` |

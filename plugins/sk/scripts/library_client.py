@@ -18,6 +18,8 @@ import os
 import re
 import sys
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
+from itertools import zip_longest
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -290,6 +292,86 @@ def _hits(result):
     return hits
 
 
+def source_preflight(connect, query, *, topic_id="", top=4, urls=()):
+    """Find stored evidence candidates through concept search and exact URL lookup."""
+    scope = {"query": query, "top": top, "topic_id": topic_id,
+             "breadth": "narrow" if topic_id else "broad"}
+
+    def search(mode):
+        try:
+            result = connect("research").call("research_search", {**scope, "mode": mode})
+            hits = _hits(result)
+            if mode == "semantic":
+                require_semantic(result)
+            native = result.get("diagnostics", {}).get("channels", {}).get(mode, {})
+            return hits, {"healthy": native.get("ok") is True and result.get("degraded") is False,
+                          "hits": len(hits)}
+        except ClientError:
+            return [], {"healthy": False, "hits": None}
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        (keyword, kw_status), (semantic, sem_status) = pool.map(search, ("keyword", "semantic"))
+
+    client = connect("research")
+    candidates, pins, incomplete_reads = {}, {}, []
+
+    def retain(ref, concept_id=None):
+        if not isinstance(ref, dict):
+            return
+        identity, sha, url = (ref.get(key) for key in ("source_id", "snapshot_sha256", "url"))
+        if (not isinstance(identity, str) or not identity.startswith("src:")
+                or not isinstance(sha, str) or not _SHA256.fullmatch(sha)
+                or not isinstance(url, str) or not url):
+            return
+        pin = pins.setdefault((identity, sha), {"source_id": identity, "snapshot_sha256": sha,
+                                                "url": url, "concept_ids": []})
+        if concept_id and concept_id not in pin["concept_ids"]:
+            pin["concept_ids"].append(concept_id)
+
+    for pair in zip_longest(keyword, semantic, fillvalue={}):
+        for mode, hit in zip(("keyword", "semantic"), pair):
+            identity = hit.get("concept_id", hit.get("id"))
+            if not isinstance(identity, str) or not identity.startswith("c:"):
+                continue
+            candidate = candidates.setdefault(identity, {"concept_id": identity, "name": hit.get("name"),
+                                                          "channels": []})
+            if mode not in candidate["channels"]:
+                candidate["channels"].append(mode)
+    for identity, candidate in candidates.items():
+        try:
+            concept = client.call("research_concept_get", {"concept_id": identity})
+            if (concept.get("_id") != identity or concept.get("active") is False
+                    or concept.get("deleted") is True or not isinstance(concept.get("source_refs"), list)):
+                raise ClientError("Invalid or unavailable stored concept")
+            candidate["revision"] = concept.get("revision")
+            for ref in concept["source_refs"]:
+                retain(ref, identity)
+            for claim in concept.get("claims", []):
+                if not claim.get("deleted"):
+                    for span in claim.get("evidence", []):
+                        retain(span, identity)
+        except ClientError:
+            incomplete_reads.append(identity)
+    for url in dict.fromkeys(urls):
+        try:
+            result = client.call("research_source_lookup", {"url": url})
+            if result.get("snapshot_available") is True:
+                retain(result.get("source"))
+            elif result.get("found") is None:
+                raise ClientError("Invalid stored source reply")
+        except ClientError:
+            incomplete_reads.append(url)
+    channels = {"keyword": kw_status, "semantic": sem_status}
+    status = "no-linked-snapshots"
+    if incomplete_reads or not all(channel["healthy"] for channel in channels.values()):
+        status = "inconclusive"
+    if pins:
+        status = "read-stored"
+    return {"status": status, "channels": channels, "scope": scope,
+            "concepts": list(candidates.values()), "source_pins": list(pins.values()),
+            "incomplete_reads": incomplete_reads, "candidate_only": True}
+
+
 def smoke_test(skills, research, *, skills_query="research-library-mongodb",
                research_query="MongoDB Atlas vector search", require_sk=False):
     """Exercise both hosted services; emit metadata only and never call mutations."""
@@ -381,6 +463,11 @@ def parser():
         if service == "research":
             search.add_argument("--topic-id", default="")
             search.add_argument("--breadth", choices=("broad", "narrow"), default="broad")
+            preflight = actions.add_parser("source-preflight", help="Find stored primary-source candidates")
+            preflight.add_argument("query")
+            preflight.add_argument("--topic-id", default="")
+            preflight.add_argument("--top", type=int, default=4, help="Concepts per channel, 1..8")
+            preflight.add_argument("--url", action="append", default=[], help="Known source URL; repeat as needed")
     tools = commands.add_parser("tools")
     tools.add_argument("--service", required=True, choices=tuple(SERVICES))
     call = commands.add_parser("call", help="Call one explicitly allowlisted read-only MCP tool")
@@ -422,6 +509,11 @@ def main(argv=None, *, client_factory=None, input_stream=None):
             except Exception:
                 raise ClientError("Tool arguments must be a valid JSON object") from None
             result = connect(args.service).call(args.tool, arguments)
+        elif args.action == "source-preflight":
+            if not args.query.strip() or len(args.query) > 2000 or not 1 <= args.top <= 8 or len(args.url) > 8:
+                raise ClientError("Preflight requires a query of 1..2000 characters, top 1..8, and at most 8 URLs")
+            result = source_preflight(connect, args.query, topic_id=args.topic_id, top=args.top,
+                                      urls=args.url)
         else:
             if not args.query.strip() or len(args.query) > 2000 or not 1 <= args.top <= 20:
                 raise ClientError("Search requires a query of 1..2000 characters and top 1..20")

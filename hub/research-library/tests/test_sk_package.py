@@ -125,7 +125,21 @@ def test_both_exports_reserve_outside_lookup_for_scouts(bundle):
         assert "evidence-only worker boundary in each brief" in dr
         assert "evidence_worker.py" in (shared / "mongo-protocol.md").read_text()
         assert "at least six searches" not in dr
-        assert "independent negation round" in dr
+        assert "Complete negation against ingested evidence" in dr
+
+
+def test_agents_use_first_pass_and_defer_scout_work(bundle):
+    for client in ("claude", "codex"):
+        shared = bundle / f"plugins/sk/{client}-skills/_shared/references"
+        protocol = (shared / "mongo-protocol.md").read_text()
+        assert protocol.index("research source-preflight") < protocol.index("Then use `research_status`")
+        assert "`source-request:<concept-id>:<question-key>`" in protocol
+        assert "`status: ready`" in protocol
+        assert "Never\n   wait on the scout" in protocol
+        assert "Run stored-source preflight first" in (shared / "full-suite.md").read_text()
+    client = load_module("sk_preflight_client", bundle / "plugins/sk/scripts/library_client.py")
+    args = client.parser().parse_args(["research", "source-preflight", "MongoDB TTL"])
+    assert args.action == "source-preflight"
 
 
 def test_reference_drift_requires_explicit_sync(source_repo):

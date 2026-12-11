@@ -10,8 +10,9 @@ leads, URL lists and caller-authored status labels supply no evidence credit.
 Prefer applicable primary sources already stored in the shared research library.
 Use this order for each question, including negation, failure modes and limits.
 
-1. Start with the library's concept and claim search, known source pins and peer
-   references. Use `research_source_lookup` for each known URL, then page
+1. Start with the [stored-source preflight](mongo-protocol.md#inspect-scope-then-begin).
+   Inspect candidate concepts, known source pins and peer references. Resolve
+   any additional known URL with `research_source_lookup`, then page
    `research_source_get` with the exact `source_id` and `snapshot_sha256`.
    Read the relevant text and qualifications before deciding whether to refresh.
 2. For MongoDB documentation discovery, use the stored snapshots for
@@ -27,7 +28,10 @@ Use this order for each question, including negation, failure modes and limits.
 4. Use existing pins for every downstream claim and negation check. Only source
    scouts may search the web, open external links, download pages, or ingest
    new source bodies. Request a scout for a specific gap in text, version,
-   freshness, authority, disconfirmation or coverage. The scout checks known
+   freshness, authority, disconfirmation or coverage using the
+   [nonblocking handoff](mongo-protocol.md#nonblocking-scout-handoff).
+   Keep researching from available pins or continue to the next eligible item.
+   The scout checks known
    URLs for reusable snapshots, ingests any needed readable body through
    `research_source_put`, verifies it by a hash-bound `research_source_get`,
    and returns source IDs and hashes. A URL, snippet or unverified body remains
@@ -45,8 +49,9 @@ Apply both the selected depth's URL floor and the domain's authority floor:
 
 Record source type, originating organization, applicability/version, read status,
 freshness and extraction gaps per concept. Citation chains to one origin count
-once. Ask scouts to broaden discovery twice when a source/authority floor fails; unresolved
-shortfalls are `insufficient data`, not a lowered floor or invented independence.
+once. A documented source or authority shortfall can justify bounded asynchronous
+discovery. Keep unresolved required coverage as `insufficient data` and preserve
+the source and origin floors.
 
 Scouts preserve exact concept/parent, source ID/URL, run/revision, bundle hash,
 access labels and retained/rejected rationale. Resolve ambiguous parents against
