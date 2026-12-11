@@ -183,9 +183,23 @@ def test_refuses_public_output_and_zero_budget(inputs, capsys):
     assert "positive" in capsys.readouterr().err
 
 
-def test_seed_report_is_bounded_and_keeps_exact_provenance(inputs, capsys):
+def add_ingested_lead(doc):
+    add_lead(doc)
+    doc["sources"][-1].update(access="readable", library_id="src:fixture",
+                              snapshot_sha256=hashlib.sha256(b"Fixture limits").hexdigest(),
+                              locator="Limits section", limitations="")
+
+
+def test_legacy_leads_need_scout_ingestion_before_handoff(inputs, capsys):
     path, doc = initialize(inputs, capsys, "--limit", "1")
     add_lead(doc)
+    path.write_text(json.dumps(doc))
+    assert scout.seed_report("A/B", "Nested", inputs[2])["seeds"] == []
+
+
+def test_seed_report_is_bounded_and_keeps_exact_provenance(inputs, capsys):
+    path, doc = initialize(inputs, capsys, "--limit", "1")
+    add_ingested_lead(doc)
     blocked = copy.deepcopy(doc["sources"][0])
     blocked.update(id="blocked", url="https://example.org/blocked", access="blocked")
     doc["sources"].insert(0, blocked)
@@ -197,13 +211,15 @@ def test_seed_report_is_bounded_and_keeps_exact_provenance(inputs, capsys):
     origin = result["provenance"][0]
     assert origin["revision"] == doc["revision"] and origin["source_id"] == "s0"
     assert origin["sha256"] == hashlib.sha256(original).hexdigest()
+    assert result["seeds"][0]["source_id"] == "src:fixture"
+    assert result["seeds"][0]["snapshot_sha256"] == doc["sources"][1]["snapshot_sha256"]
     assert "UNVERIFIED" in result["seeds"][0]["why"]
     assert path.read_bytes() == original
 
 
 def test_seed_report_rejects_ambiguous_parent_and_surfaces_bad_bundles(inputs, capsys):
     path, doc = initialize(inputs, capsys, "--limit", "1")
-    add_lead(doc)
+    add_ingested_lead(doc)
     path.write_text(json.dumps(doc))
     other, doc2 = initialize(inputs, capsys, "--limit", "1")
     doc2 = copy.deepcopy(doc)
@@ -222,7 +238,7 @@ def test_seed_report_rejects_ambiguous_parent_and_surfaces_bad_bundles(inputs, c
 
 def test_scout_brief_preserves_prior_seeds_and_records_private_origin(inputs, capsys):
     path, doc = initialize(inputs, capsys, "--limit", "1")
-    add_lead(doc)
+    add_ingested_lead(doc)
     path.write_text(json.dumps(doc))
     manifest = {"parent_concept": "Nested", "status": "researching"}
     saved = copy.deepcopy(manifest)
@@ -242,7 +258,7 @@ def test_scout_brief_preserves_prior_seeds_and_records_private_origin(inputs, ca
 
 def test_native_codex_adapter_passes_scout_sources_into_worker_brief(inputs, capsys):
     path, doc = initialize(inputs, capsys, "--limit", "1")
-    add_lead(doc)
+    add_ingested_lead(doc)
     path.write_text(json.dumps(doc))
     root = inputs[2].parent
     inputs[2].rename(root / ".scouts")
@@ -260,7 +276,7 @@ def test_native_codex_adapter_passes_scout_sources_into_worker_brief(inputs, cap
 
 def test_claude_bridge_delivers_sources_to_a_slim_runtime(inputs, capsys, tmp_path):
     path, doc = initialize(inputs, capsys, "--limit", "1")
-    add_lead(doc)
+    add_ingested_lead(doc)
     path.write_text(json.dumps(doc))
     root = inputs[2].parent
     inputs[2].rename(root / ".scouts")
