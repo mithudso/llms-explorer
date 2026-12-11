@@ -86,16 +86,26 @@ def test_create_retry_returns_same_private_token_without_storing_it(runs):
 
 
 def test_claim_validation_uses_an_independent_run_ledger(runs):
+    cid, token, draft = _sourced_draft_for_finish(runs.store, owner="coordinator")
+    saved = runs.store.finish_research(cid, draft["revision"], token, "coordinator")
+    concept_before = runs.store.concept_get(cid)
+    queue_before = list(runs.store.queue.find())
     made = runs.run_create("claim-validation", "Version checks", "Check each stored claim", "coordinator")
     rid = made["run"]["_id"]
-    key = "claim-validation:concept-1:3:claim-1"
-    result = put_item(runs, made, key, {"outcome": "contradicted", "concept_revision": 3})
+    key = f"claim-validation:{cid}:{saved['revision']}:claim-1"
+    result = put_item(runs, made, key, {"outcome": "contradicted", "concept_revision": saved["revision"]})
+    origin_key = f"claim-validation:{cid}:{saved['revision']}:origin"
+    put_item(runs, advanced(made, result), origin_key, {
+        "outcome": "insufficient evidence",
+        "candidate_origin": {"basis": "original lead", "revision": 1},
+    })
 
     assert runs.run_list(mode="claim-validation")["runs"][0]["_id"] == rid
-    assert runs.run_ledger(rid, kind="coverage")["items"][0]["key"] == key
-    assert result["item"]["data"]["outcome"] == "contradicted"
-    assert runs.store.concepts.count_documents({}) == 0
-    assert runs.store.queue.count_documents({}) == 0
+    notes = {item["key"]: item["data"] for item in runs.run_ledger(rid, kind="coverage")["items"]}
+    assert notes[key]["outcome"] == "contradicted"
+    assert notes[origin_key]["candidate_origin"]["basis"] == "original lead"
+    assert runs.store.concept_get(cid) == concept_before
+    assert list(runs.store.queue.find()) == queue_before
 
 
 def test_successful_research_checkpoints_one_independent_frontier_run(runs):
