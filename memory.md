@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.211 — 2026-12-11 independent frontier expansion
+
+A finished MongoDB research run carrying exact saved concept revision pins creates one independently leased frontier-expansion run. A restricted worker starts it from the durable queue. Prior research and global CVS decisions remain authoritative. Use the child ledger for candidate scopes, links to stored inputs and deferred source gaps. Delta from v0.22.210. Prompt v166.
+
 ## v0.22.210 — 2026-12-11 deferred claim validation
 
 Native MongoDB finalization records sourced claims and completes the existing queue row without running the legacy publisher or building an evidence pack. Claim validation is a separate, web-enabled per-claim audit with revision-bound receipts. Preserve historical publication and verification evidence. Delta from v0.22.209. Prompt v165.

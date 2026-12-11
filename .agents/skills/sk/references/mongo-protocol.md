@@ -268,6 +268,21 @@ budget explicitly instead of counting time spent between sessions as research.
 
 ## Frontier expansion
 
+A successful research run checkpoints `state="finished"` with
+`checkpoint.saved_research`, an array of exact `{"concept_id": ..., "revision": ...}`
+pins returned by `research_finalize` under concept leases bound to that run ID.
+Preserve the rest of the checkpoint in that write. The server creates one
+independent `frontier-expansion` run in the same transaction and returns
+`frontier_run_id`. Empty/no-op, failed and still-in-progress research does not
+trigger expansion. This is separate from claim validation.
+
+The installed worker claims the durable planned child on its own. A client
+without a worker can hand the ID to the frontier-expansion agent asynchronously.
+In either case, the child run lease prevents concurrent expansion. The parent
+researcher reports the handoff and continues with other work. For a resumed or
+unclaimed handoff, read the active child instead of making another one. See
+[frontier-expansion.md](frontier-expansion.md).
+
 `--expand-frontier` maps and scores new candidates from the exact selected family
 and current evidence. It is planning by default: it can save authorized unverified
 candidate, relationship and queue records in Mongo (`research_concept_create`,

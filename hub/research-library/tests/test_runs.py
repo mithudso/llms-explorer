@@ -2,7 +2,7 @@ import copy
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from test_store_core import Database
+from test_store_core import Database, _sourced_draft_for_finish
 
 import research_library_service.runs as runs_module
 from research_library_service.models import (
@@ -96,6 +96,51 @@ def test_claim_validation_uses_an_independent_run_ledger(runs):
     assert result["item"]["data"]["outcome"] == "contradicted"
     assert runs.store.concepts.count_documents({}) == 0
     assert runs.store.queue.count_documents({}) == 0
+
+
+def test_successful_research_checkpoints_one_independent_frontier_run(runs):
+    made = create(runs)
+    rid = made["run"]["_id"]
+    cid, token, draft = _sourced_draft_for_finish(runs.store, owner="coordinator", run_id=rid)
+    result = runs.store.finish_research(cid, draft["revision"], token, "coordinator")
+    assert result["completion"]["run_id"] == rid
+    pins = [{"concept_id": cid, "revision": result["revision"]}]
+    patch = {"state": "finished", "checkpoint": {"saved_research": pins}}
+    args = (rid, patch, made["run"]["revision"], made["lease_token"], "coordinator")
+
+    finished = runs.run_checkpoint(*args, request_id="finish-and-expand")
+    assert runs.run_checkpoint(*args, request_id="finish-and-expand") == finished
+    queued = runs.run_list(mode="frontier-expansion", status="planned")["runs"]
+    assert len(queued) == 1
+    child = queued[0]
+    assert child["_id"] == finished["frontier_run_id"]
+    assert child["scope"] == {"parent_run_id": rid, "parent_revision": finished["run"]["revision"],
+                              "saved_research": pins}
+    rechecked = runs.run_checkpoint(rid, patch, finished["run"]["revision"],
+                                    made["lease_token"], "coordinator")
+    assert rechecked["frontier_run_id"] == child["_id"]
+    assert len(runs.run_list(mode="frontier-expansion")["runs"]) == 1
+
+    lease = runs.run_lease(child["_id"], "acquire", "frontier-expansion", expected_revision=1)
+    expanded = runs.run_checkpoint(child["_id"], {"state": "finished"}, 1,
+                                   lease["lease_token"], "frontier-expansion")
+    assert "frontier_run_id" not in expanded
+    assert len(runs.run_list(mode="frontier-expansion")["runs"]) == 1
+
+
+def test_unbound_pins_do_not_create_frontier_work_and_failed_runs_do_not_expand(runs):
+    made = create(runs)
+    rid, lease = made["run"]["_id"], made["lease_token"]
+    cid, token, draft = _sourced_draft_for_finish(runs.store)
+    result = runs.store.finish_research(cid, draft["revision"], token, "researcher")
+    pins = {"saved_research": [{"concept_id": cid, "revision": result["revision"]}]}
+
+    with pytest.raises(Conflict, match="not saved by this research run"):
+        runs.run_checkpoint(rid, {"state": "finished", "checkpoint": pins}, 1, lease, "coordinator")
+    assert runs.run_get(rid)["revision"] == 1
+    assert "frontier_run_id" not in runs.run_checkpoint(rid, {"state": "failed", "checkpoint": pins},
+                                                        1, lease, "coordinator")
+    assert not runs.run_list(mode="frontier-expansion")["runs"]
 
 
 def test_checkpoint_versions_fences_and_idempotency(runs):

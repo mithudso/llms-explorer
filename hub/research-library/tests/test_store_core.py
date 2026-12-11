@@ -909,12 +909,12 @@ def test_live_cleanup_uses_only_exact_creation_ledger_and_continues_after_drop_f
     assert closed == [True]
 
 
-def _sourced_draft_for_finish(store):
+def _sourced_draft_for_finish(store, *, owner="researcher", run_id=""):
     doc = store.concept_create("Example facts")
     cid = doc["_id"]
     url = "https://example.test/document"
     src = store.source_put(url, "Scoped primary evidence.")
-    lease = store.lease_acquire([cid], "researcher")
+    lease = store.lease_acquire([cid], owner, run_id=run_id)
     token = lease["tokens"][cid]
     queued = store.queue_put(cid, expected_revision=doc["revision"], lease_token=token)
     draft = store.claim_mutate(cid, "add", {"text": "Scoped primary evidence.", "sources": [url],

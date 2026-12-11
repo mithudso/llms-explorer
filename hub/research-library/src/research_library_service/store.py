@@ -1238,6 +1238,8 @@ class LibraryStore:
                 doc = {**old, "state": "complete", "qualification": "unreviewed",
                        "completion": {"status": "recorded", "claim_validation": "pending",
                                       "input_revision": expected}, "incomplete_reasons": []}
+                if held.get("run_id"):
+                    doc["completion"]["run_id"] = held["run_id"]
                 saved = self._save(doc, old, actor, session, invalidate=False)
             if row and (row["status"] != "completed" or row.get("concept_revision") != saved["revision"]):
                 result = self.queue.update_one(self._owned({"_id": cid, "revision": row["revision"]}),

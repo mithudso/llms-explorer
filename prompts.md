@@ -1,5 +1,11 @@
 # Prompts Log
 
+## Prompt v166 — 2026-12-11 independent frontier expansion
+
+> Do another cohort research of the frontier mongodb concepts. Also create another independent agent that expands the concept frontier after every successful research run. Make this agent also run independently
+
+Delta from prompt v165 to v166.
+
 ## Prompt v165 — 2026-12-11 deferred claim validation
 
 Remove the reviewer step altogether, don't put together evidence packs for already sourced, validated, and doublechecked concepts. It clearly doesn't work if the state of the research queue is full of changed standards, scopes, and requirements. Remove that step and instead create a claim validation agent that, separatetly and  later, goes through and checks the veracity of each claim. That agent can do web lookups.

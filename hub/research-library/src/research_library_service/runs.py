@@ -16,6 +16,7 @@ from .models import (
     LeaseConflict,
     OwnershipError,
     canonical,
+    concept_id,
     digest,
     json_value,
     revision,
@@ -23,7 +24,8 @@ from .models import (
     text,
 )
 
-RUN_MODES = frozenset({"dr", "cfe", "rabbithole", "full-suite", "queue", "frontier", "claim-validation"})
+RESEARCH_MODES = frozenset({"dr", "cfe", "rabbithole", "full-suite", "queue"})
+RUN_MODES = RESEARCH_MODES | {"frontier", "frontier-expansion", "claim-validation"}
 RUN_STATES = frozenset({"planned", "running", "paused", "blocked", "finished", "failed"})
 ITEM_KINDS = frozenset({"coverage", "pass", "round", "attempt", "question", "deliverable", "selection"})
 MAX_RUN_BYTES = 256 * 1024
@@ -342,6 +344,42 @@ class ResearchRunStore:
         return self._page(self.runs, query, ["runs", mode, status], self._catalog(), after,
                           limit, "runs", self._catalog)
 
+    def _schedule_frontier_expansion(self, saved, actor, session):
+        """Create one independent planning run per successful research run."""
+        if saved["state"] != "finished" or saved["mode"] not in RESEARCH_MODES:
+            return None
+        pins = (saved.get("checkpoint") or {}).get("saved_research")
+        if not pins:
+            return None
+        rid = "run:" + digest(["frontier-expansion", saved["_id"]])
+        existing = self._claim(self.runs, rid, session)
+        if existing is not None:
+            return rid
+        if not isinstance(pins, list):
+            raise ValueError("Frontier handoff requires a list of saved concept revisions")
+        selected = {}
+        for pin in pins:
+            if not isinstance(pin, dict) or set(pin) != {"concept_id", "revision"}:
+                raise ValueError("Frontier handoff requires exact saved concept revisions")
+            cid, rev = concept_id(pin["concept_id"]), revision(pin["revision"])
+            if cid in selected:
+                raise ValueError("Frontier handoff cannot repeat a concept")
+            selected[cid] = rev
+        version_ids = [f"{cid}@{rev}" for cid, rev in selected.items()]
+        rows = self.store.versions.find(self._owned({"_id": {"$in": version_ids},
+            "state": "complete", "completion.status": "recorded", "completion.run_id": saved["_id"]}),
+            session=session, projection={"_id": 1})
+        if sum(1 for _ in rows) != len(version_ids):
+            raise Conflict("Frontier handoff pin was not saved by this research run")
+        scope = {"parent_run_id": saved["_id"], "parent_revision": saved["revision"],
+                 "saved_research": [{"concept_id": cid, "revision": rev} for cid, rev in selected.items()]}
+        self._save({"_id": rid, "mode": "frontier-expansion", "subject": saved["subject"],
+                    "owner": "frontier-expansion", "state": "planned", "checkpoint": {},
+                    "options": {}, "scope": scope,
+                    "prompt": "Expand the saved research frontier from ingested sources and record the planning results."},
+                   None, actor, session)
+        return rid
+
     def run_checkpoint(self, run_id, patch, expected_revision, lease_token, owner, request_id="",
                        actor="agent"):
         rid, owner = _identity(run_id, "run:"), text(owner, "run owner", 200)
@@ -361,7 +399,9 @@ class ResearchRunStore:
         def change(session):
             old = self._edit(rid, expected_revision, lease_token, owner, session)
             self._reserve_catalog_revision(rid, session)
-            return {"run": self._save({**old, **patch}, old, actor, session)}
+            saved = self._save({**old, **patch}, old, actor, session)
+            expansion_id = self._schedule_frontier_expansion(saved, actor, session)
+            return {"run": saved, **({"frontier_run_id": expansion_id} if expansion_id else {})}
         return self.store._mutate("run_checkpoint", self._fenced_payload(lease_token,
             run_id=rid, patch=patch, expected_revision=expected_revision, owner=owner),
             actor, request_id, change)

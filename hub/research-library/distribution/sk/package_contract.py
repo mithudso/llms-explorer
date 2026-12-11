@@ -3,11 +3,11 @@
 from pathlib import PurePosixPath
 
 FORMAT = "sk-mongodb-research-kit/v1"
-VERSION = "1.0.8"
+VERSION = "1.0.9"
 ARCHIVE_ROOT = "SK-MongoDB-Research-Kit"
 MARKETPLACE = "sk-research"
 MODES = ("dr", "cfe", "rabbithole", "full-suite")
-REFERENCES = ("mongo-protocol", "evidence", "claim-validation", *MODES)
+REFERENCES = ("mongo-protocol", "evidence", "claim-validation", "frontier-expansion", *MODES)
 PLUGIN = PurePosixPath("plugins/sk")
 ROUTER = PurePosixPath(".agents/skills/sk")
 DISTRIBUTION = PurePosixPath("hub/research-library/distribution/sk")
@@ -28,8 +28,9 @@ def source_map() -> dict[str, PurePosixPath]:
         files[name] = PurePosixPath(name)
     for name in ("README.md", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
         files[str(PLUGIN / name)] = PLUGIN / name
-    for name in (".codex/agents/claim-validation.toml", "plugins/sk/agents/claim-validation.md"):
-        files[name] = PurePosixPath(name)
+    for agent in ("claim-validation", "frontier-expansion"):
+        for name in (f".codex/agents/{agent}.toml", f"plugins/sk/agents/{agent}.md"):
+            files[name] = PurePosixPath(name)
     for client in ("claude", "codex"):
         for mode in MODES:
             files[str(PLUGIN / f"{client}-skills/{mode}/SKILL.md")] = (
@@ -43,6 +44,8 @@ def source_map() -> dict[str, PurePosixPath]:
     files[str(PLUGIN / "scripts/library_client.py")] = PLUGIN / "scripts/library_client.py"
     files[str(ROUTER / "scripts/library_client.py")] = files["library_client.py"]
     files[str(worker)] = worker
+    frontier_worker = PLUGIN / "scripts/frontier_worker.py"
+    files[str(frontier_worker)] = frontier_worker
     files[str(ROUTER / "scripts/evidence_worker.py")] = worker
     return files
 
