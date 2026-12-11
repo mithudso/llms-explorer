@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.212 — 2026-12-11 existing MongoDB asynchronous research queues
+
+Link research waves to a frozen census and create separately leased next-stage jobs transactionally. A source gap queues the scout. Exact archived snapshots queue resumed research. Exact recorded concept revisions queue independent claim validation and frontier planning. A worker continues with other ready work after committing each handoff. Delta from v0.22.211. Prompt v167.
+
 ## v0.22.211 — 2026-12-11 independent frontier expansion
 
 A finished MongoDB research run carrying exact saved concept revision pins creates one independently leased frontier-expansion run. A restricted worker starts it from the durable queue. Prior research and global CVS decisions remain authoritative. Use the child ledger for candidate scopes, links to stored inputs and deferred source gaps. Delta from v0.22.210. Prompt v166.

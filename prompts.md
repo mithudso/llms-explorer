@@ -1,5 +1,11 @@
 # Prompts Log
 
+## Prompt v167 — 2026-12-11 existing MongoDB asynchronous research queues
+
+Research the remaining existing mongodb as a fan out of agents, do not wait on any one agent to finish before continuing work. This needs to be a queue system, with each stage delivering to the queue of the next stage, but never waiting.
+
+Delta from prompt v166 to v167.
+
 ## Prompt v166 — 2026-12-11 independent frontier expansion
 
 > Do another cohort research of the frontier mongodb concepts. Also create another independent agent that expands the concept frontier after every successful research run. Make this agent also run independently

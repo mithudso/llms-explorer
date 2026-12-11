@@ -50,7 +50,7 @@ def launch(rid, url, token, reference, model):
         argv = command("codex", model, "medium", catalog_path=catalog)
         argv[argv.index("mcp_servers={}")] = (
             "mcp_servers={research_library={url=" + json.dumps(url)
-            + ', bearer_token_env_var="' + TOKEN_ENV + '", startup_timeout_sec=20, tool_timeout_sec=120,'
+            + ', bearer_token_env_var="' + TOKEN_ENV + '", required=true, startup_timeout_sec=30, tool_timeout_sec=120,'
             + " enabled_tools=" + json.dumps(TOOLS) + "}}"
         )
         prompt = ("Handle only frontier run " + rid + ". Acquire the exact child lease before planning, "
@@ -92,10 +92,13 @@ def main():
     parser.add_argument("--codex-home", required=True, type=Path)
     parser.add_argument("--state-dir", required=True, type=Path)
     parser.add_argument("--model", default="gpt-6.1-sol")
+    parser.add_argument("--loopback", action="store_true", help="Use the research MCP hosted on this Mac")
     parser.add_argument("--check", action="store_true", help="Discover one pending run without starting the agent")
     args = parser.parse_args()
     try:
         url, headers = connection_settings("research", args.codex_home)
+        if args.loopback:
+            url = "http://127.0.0.1:8767/mcp"
         authorization = headers.get("authorization", "")
         if set(headers) != {"authorization"} or not authorization.startswith("Bearer "):
             raise ValueError("The frontier worker needs the configured research bearer connection")

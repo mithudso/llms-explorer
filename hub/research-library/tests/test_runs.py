@@ -802,3 +802,45 @@ def test_failed_run_write_rolls_back_reserved_catalog(runs, monkeypatch):
                             made["run"]["revision"], made["lease_token"], "coordinator")
     assert runs._catalog() == before
     assert runs.run_get(made["run"]["_id"])["revision"] == made["run"]["revision"]
+
+def test_source_handoff_reaches_research_after_ingestion(runs):
+    pipeline = runs.run_create("queue", "MongoDB", "Queue exact topics", "pipeline")["run"]["_id"]
+    wave = create(runs, scope={"pipeline_run_id": pipeline})
+    cid = runs.store.concept_create("Example")["_id"]
+    key = f"source-request:{cid}:release"
+    gap = {"concept_id": cid, "concept_revision": 1, "handoff": "source-scout",
+           "question": "Find the applicable release source"}
+    first = put_item(runs, wave, key, gap, request_id="scout-handoff")
+    assert put_item(runs, wave, key, gap, request_id="scout-handoff") == first
+    assert put_item(runs, advanced(wave, first), key, gap)["source_run_id"] == first["source_run_id"]
+
+    jobs = runs.run_list(pipeline_run_id=pipeline, stage="source-scout", status="planned")["runs"]
+    assert len(jobs) == 1 and jobs[0]["_id"] == first["source_run_id"]
+    rid = jobs[0]["_id"]
+    lease = runs.run_lease(rid, "acquire", "scout", expected_revision=1)["lease_token"]
+    stored = runs.store.source_put("https://example.test/release", "Exact stored source.")
+    pins = [{k: stored[k] for k in ("source_id", "snapshot_sha256")}]
+    bogus = [{**pins[0], "snapshot_sha256": "0" * 64}]
+    with pytest.raises(Conflict, match="has not been ingested"):
+        runs.run_checkpoint(rid, {"state": "finished", "checkpoint": {"source_pins": bogus}}, 1, lease, "scout")
+    result = runs.run_checkpoint(rid, {"state": "finished", "checkpoint": {"source_pins": pins}}, 1, lease, "scout")
+    ready = runs.run_list(pipeline_run_id=pipeline, stage="research-ready")["runs"]
+    assert len(ready) == 1 and ready[0]["_id"] == result["research_run_id"]
+    assert ready[0]["scope"]["source_pins"] == pins
+    assert ready[0]["scope"]["concept_id"] == cid
+
+
+def test_successful_pipeline_save_queues_later_validation(runs):
+    pipeline = runs.run_create("queue", "MongoDB", "Queue exact topics", "pipeline")["run"]["_id"]
+    wave = create(runs, scope={"pipeline_run_id": pipeline})
+    rid = wave["run"]["_id"]
+    cid, token, draft = _sourced_draft_for_finish(runs.store, owner="coordinator", run_id=rid)
+    saved = runs.store.finish_research(cid, draft["revision"], token, "coordinator")
+    pins = [{"concept_id": cid, "revision": saved["revision"]}]
+    done = runs.run_checkpoint(rid, {"state": "finished", "checkpoint": {"saved_research": pins}},
+                               1, wave["lease_token"], "coordinator")
+    assert done["frontier_run_id"] != done["validation_run_id"]
+    jobs = runs.run_list(pipeline_run_id=pipeline, stage="claim-validation", status="planned")["runs"]
+    assert len(jobs) == 1 and jobs[0]["_id"] == done["validation_run_id"]
+    assert jobs[0]["scope"]["saved_research"] == pins
+    assert runs.store.concepts.find_one({"_id": cid})["revision"] == saved["revision"]
