@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.209 — 2026-12-11 stored-source preflight
+
+The MongoDB research clients start with separate keyword and semantic lookups and resolve concept links and known URLs to immutable source pins. Scout work is a durable source-request handoff for unresolved gaps. Researchers release the affected concept lease and take ready work while the source is pending. The next worker checks exact pins, active controls and the current revision before resuming. Delta from v0.22.208. Prompt v164.
+
 ## v0.22.208 — 2026-12-11 scout-only source acquisition
 
 Scouts find sources, ingest original bodies and return snapshot pins. Downstream research, quote binding and adversarial verification use the ingested corpus and return unmet evidence needs to the scout. The portable SK and direct Mongo kits ship the restricted evidence worker. Validate both kits, the legacy adapters and the live CLI role boundary before delivery. Delta from v0.22.207. Prompt v163.

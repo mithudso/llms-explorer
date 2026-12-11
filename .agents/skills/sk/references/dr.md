@@ -22,14 +22,15 @@ These are bounded research-run sizes, not a cap on an entire CFE family or queue
 Split larger authorized queues and process every subgroup unless the user sets
 an explicit budget. Saturate reserves about 20% of queries for disconfirmation.
 
-Use the [models by stage](mongo-protocol.md#models-by-stage). Initial seeding
-and an analysis probe are separate jobs. The analysis probe can supply the final
+Use the [models by stage](mongo-protocol.md#models-by-stage). Preflight and
+any scout source acquisition precede analysis of those sources. The analysis
+probe can supply the final
 claims, so it uses the analysis model with only ingested evidence.
 The existing Codex merge and scope-check route uses GPT-6.1 Sol medium.
 
 ## Execute
 
-1. Inspect prior work and complete dedup. Record full question coverage, scope,
+1. Run stored-source preflight first for the topic, then inspect prior work and complete dedup. Record full question coverage, scope,
    ordered concepts, depth contract, models, budgets and plan in one owned run.
    For `--dry-run`, present these from read tools without saving or dispatching.
 2. For each concept, state its authoritative source type, volatility and what
@@ -46,12 +47,11 @@ The existing Codex merge and scope-check route uses GPT-6.1 Sol medium.
    Check applicable stored postmortems, engineering accounts, issues, forums,
    source code or papers for missing mechanisms and independent disconfirmation.
    Record the queries and read pins, tiers seen, candidates and remaining gaps.
-   Send unresolved gaps or missing citation-chain origins to a source scout.
-   Complete the independent negation round against ingested evidence. An
-   incomplete scout handoff leaves a recorded gap.
-5. Run exactly one additional seeded standard pass if unread deeper evidence
-   addresses a stated gap, domain/origin or source/unique-claim floors are missed,
-   or the scout report is incomplete. The maintained adaptive probe uses eight
+   Send remaining gaps through the nonblocking scout handoff. If required
+   evidence is missing, checkpoint this concept, release its concept lease and
+   take the next ready concept. Complete negation against ingested evidence.
+5. Run one additional seeded standard pass only when newly available ingested
+   evidence can address a recorded gap or an unmet source or claim floor. The maintained adaptive probe uses eight
    normalized unique claims as its follow-up trigger; it is not permission to
    pad a narrow concept or waive whole-question coverage. Seed from the first pass, non-doc sources
    first. Already-read source tiers alone do not trigger repetition. Merge and

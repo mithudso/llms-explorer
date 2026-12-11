@@ -26,6 +26,14 @@ investigate the shared foundation first. Use exact peer terminology in briefs,
 then investigate each child's distinct delta. Parent claims remain context until
 independently checked for that child's applicability.
 
+First run the installed core skill's script:
+`python3 <installed-research-library-skill>/scripts/library_client.py research source-preflight "exact topic or question"`.
+Give it a known family with `--topic-id` or known URLs with repeated `--url`.
+Use `RESEARCH_MCP_TOKEN` with the approved endpoint or pass `--codex-home DIR`
+before `research`. If the script is unavailable, call native keyword and semantic
+library search first. Resolve candidate links to primary snapshot text. An
+empty or degraded shortlist does not establish absence.
+
 Perform the broad/narrow semantic and keyword inventory from
 [discovery](discovery.md). Resolve each known or discovered URL with
 `research_source_lookup`, then page `research_source_get` by source ID and exact
@@ -42,8 +50,15 @@ stored corpus. Use existing pins when they cover the question and source floors.
 A count of external searches is never a reason to refetch an adequate source.
 Only source scouts may access external sources. Give the scout the missing
 passage, applicability, freshness, authority or disconfirming evidence. The scout
-checks existing snapshots, downloads missing bodies, ingests them and returns
-verified source IDs and hashes. Downstream workers use the restricted SK evidence
+checks existing snapshots, downloads the needed whole documents once, ingests
+them and returns verified source IDs and hashes. Persist the exact gap in the
+run ledger under a stable `source-request:<concept-id>:<question-key>` coverage
+key. Dispatch separately if the harness supports background tasks, then save
+the awaiting-sources continuation, release the affected concept lease and move
+to ready work. A later worker resumes from ready verified pins. Follow the SK
+run protocol for receipt updates and deduplication. If no background dispatch
+is available, leave the request durable for a scout to claim rather than
+waiting in the research turn. Downstream workers use the restricted SK evidence
 worker or an equivalent host-enforced tool allowlist with ingested evidence only.
 The installed core skill supplies `scripts/evidence_worker.py`. Invoke it with
 `--client codex|claude --model MODEL --effort EFFORT` and a JSON object on stdin

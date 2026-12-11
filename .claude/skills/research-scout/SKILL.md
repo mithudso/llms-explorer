@@ -29,6 +29,15 @@ time reading and reasoning. Your output is **unverified leads**, even when you
 can read a page. Do not produce claims files, CVS scores, accepted concept nodes,
 queue checkmarks, completion receipts, or saturation verdicts.
 
+## MongoDB source requests
+
+For a Mongo-native handoff, take the exact run ID and source-request key. Check
+the stored candidates and known URL snapshots first. Download only needed
+complete publisher documents, once per retained URL. Ingest the full readable
+body, read back every page of the immutable hash, and return source ID, URL,
+hash and the request key. Report any missing coverage explicitly. Send the
+receipt to the coordinator so another researcher can resume from MongoDB.
+
 ## Look for llms files first
 
 Before reading the selected research domain and queue raw, locate its llms files. If the repo is available, step 4 sets the order.

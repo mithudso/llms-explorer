@@ -23,7 +23,8 @@ Author 5–10 competency questions for this family. Store each question and the
 concept/claim coverage that answers it. A mapped terminal row alone does not
 answer a competency question.
 
-Complete the run-start inventory and four-channel dedup in mongo-protocol.md.
+Run stored-source preflight first, then complete the run-start inventory and
+four-channel dedup in mongo-protocol.md.
 Tag every candidate HAVE, STALE or GAP. A matching fresh node is HAVE; a node
 older than 90 days is STALE and becomes a lower-priority refresh candidate.
 Missing exact/alias coverage is a provisional GAP until all channels are checked.
@@ -70,7 +71,9 @@ retain their accepted provenance; children research their distinct deltas.
 
 Fan out up to three concurrent DR runs for clustered briefs. Four concurrent
 runs are allowed only when every brief is a single concept. Queue the remainder
-and start the next as a slot clears. A single selected concept may run inline.
+and start the next as a slot clears. Put source-dependent concepts in the
+[nonblocking scout handoff](mongo-protocol.md#nonblocking-scout-handoff)
+and use their slots for eligible ready work. A single selected concept may run inline.
 Recheck exact/alias coverage, qualification and ownership immediately before
 each dispatch; a sibling return may already have filled it. Retain such rows as
 accounted covered skips. Propagate remaining explicit budgets into each brief.

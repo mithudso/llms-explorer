@@ -516,3 +516,56 @@ def test_cli_validation_never_echoes_invalid_values(monkeypatch, capsys, argv):
     captured = capsys.readouterr()
     assert not captured.out and SECRET not in captured.err
     assert json.loads(captured.err)["error"] == "HostedClientError"
+
+
+def test_source_preflight_starts_both_channels_before_resolving_pins():
+    calls = []
+    topic = "c:mongodb"
+    url = "https://example.test/primary"
+    pinned = {"source_id": "src:primary", "snapshot_sha256": PIN, "url": url}
+    known = {"source_id": "src:known", "snapshot_sha256": PIN, "url": "https://example.test/known"}
+
+    class Library:
+        def call(self, name, args):
+            calls.append((name, args))
+            if name == "research_search":
+                mode = args["mode"]
+                return {"hits": [{"concept_id": "c:ttl", "name": "TTL"}], "degraded": False,
+                        "semantic": mode == "semantic", "diagnostics": {"channels": {mode: {"ok": True}}}}
+            if name == "research_concept_get":
+                return {"_id": "c:ttl", "revision": 7, "source_refs": [pinned],
+                        "claims": [{"evidence": [pinned]}]}
+            if name == "research_source_lookup":
+                return {"found": True, "snapshot_available": True, "source": known}
+            raise AssertionError(name)
+
+    outcome = client.source_preflight(lambda service: Library(), "TTL expiry", topic_id=topic,
+                                      urls=[known["url"], known["url"]])
+    assert {args["mode"] for name, args in calls[:2] if name == "research_search"} == {"keyword", "semantic"}
+    assert all(args["topic_id"] == topic and args["breadth"] == "narrow" for _, args in calls[:2])
+    assert [name for name, _ in calls[2:]] == ["research_concept_get", "research_source_lookup"]
+    assert outcome["status"] == "read-stored"
+    assert outcome["candidate_only"] is True
+    assert outcome["concepts"] == [
+        {"concept_id": "c:ttl", "name": "TTL", "channels": ["keyword", "semantic"], "revision": 7}
+    ]
+    assert outcome["source_pins"] == [
+        {**pinned, "concept_ids": ["c:ttl"]}, {**known, "concept_ids": []}
+    ]
+
+
+@pytest.mark.parametrize(("failure", "status"), [(False, "no-linked-snapshots"), (True, "inconclusive")])
+def test_source_preflight_distinguishes_empty_from_an_unavailable_channel(failure, status):
+    class Library:
+        def call(self, name, args):
+            assert name == "research_search"
+            mode = args["mode"]
+            if mode == "semantic" and failure:
+                raise client.ClientError("offline")
+            return {"hits": [], "semantic": mode == "semantic", "degraded": False,
+                    "diagnostics": {"channels": {mode: {"ok": True}}}}
+
+    outcome = client.source_preflight(lambda service: Library(), "TTL expiry")
+    assert outcome["status"] == status
+    assert outcome["source_pins"] == []
+    assert outcome["channels"]["semantic"]["healthy"] is not failure

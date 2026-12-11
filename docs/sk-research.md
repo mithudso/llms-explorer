@@ -25,6 +25,12 @@ An authorized run can add `--resume RUN_ID`, depth, threshold, round/pass,
 concept, and time bounds. Frontier planning begins research only with `--research`
 or within an already authorized full-suite scope.
 
+For research, the agents start with the installed `library_client.py research
+source-preflight` command. It returns separate keyword and semantic results and
+linked source pins. They use applicable ingested primary evidence and queue a
+scout only for a material gap. Each request is saved for asynchronous handoff
+so the researcher can take the next ready item.
+
 The plugin is named `sk`. It exports separate, self-contained Claude and Codex
 skill trees, with the same method files checked against one source authority.
 It does not replace the existing global research skills.

@@ -5,8 +5,8 @@ description: Explore a topic family through the shared MongoDB research library.
   planning, and breadth across parents, siblings, children, adjacent domains, and
   emerging concepts.
 metadata:
-  version: 1.0.2
-  delta: Restrict external acquisition to source scouts
+  version: 1.0.3
+  delta: Look up stored primary evidence first and hand off source gaps asynchronously
 ---
 
 # Concept family exploration through MongoDB
@@ -14,7 +14,10 @@ metadata:
 Only designated source scouts may search the web, download and ingest source
 bodies. All other workers operate on pinned ingested passages using the core
 skill's restricted evidence worker or an equivalent host-enforced tool allowlist.
-Send unresolved evidence gaps to a scout.
+First run the core skill's `library_client.py research source-preflight`
+for each new or resumed question. Read matching ingested primary text.
+Queue only unresolved gaps for a scout, save the continuation and move to ready
+work without waiting. A later researcher resumes when verified pins arrive.
 
 
 For authorized persisted research, save the commissioned prompt, scope, coverage ledger, and resumable continuation in MongoDB concept scope/metadata and queue continuation metadata through owned leases and current revisions. Merge existing metadata deliberately before replacement. Read-only requests do not create bookkeeping writes. Client prompt, memory, and research files are not prerequisites.

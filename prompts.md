@@ -1,5 +1,11 @@
 # Prompts Log
 
+## Prompt v164 — 2026-12-11 source-first research and nonblocking scout handoffs
+
+Edit the research agents so that instead of always querying the scout no matter what, they first look at the ingested material and use that as a primary source. Also write a script that will do basic keyword and semantic lookups from the research library, and have the research agents call that first before any other requests If there is no source material available then it can request a scout go find and ingest sourcing. And after requesting the new source then the agent should move on and not waste time waiting on a web lookup when another agent can resume once it's available.
+
+Delta from prompt v163 to v164.
+
 ## Prompt v163 — 2026-12-11 scout-only source acquisition
 
 Remove the web search requirement, in fact disable the agents fromn performing a web lookup. The scouts should discover and download the sources and ingest the material. Everything else should only reference ingested material.
