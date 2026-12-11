@@ -1,5 +1,11 @@
 # Prompts Log
 
+## Prompt v168 — 2026-12-11 advisory MongoDB claim validation
+
+> Make the validator not reject, remove, or deny any concepts that aren't factually wrong. Instead, if there is an error or inconsistency then notate that. but do not consider not finding something to be evidence against, it may not be looking in the right place. SO dont cause more work in the mistaken impression that being perfectly rigorous will make the data better. I can only imagine how many valid, useful concepts were discarded because of stray punctuation mark. If there is truly no support for a claim or concept, then the agent needs to figure out how it got added as a viable candidate in the first place.
+
+Delta from prompt v167 to v168.
+
 ## Prompt v167 — 2026-12-11 existing MongoDB asynchronous research queues
 
 Research the remaining existing mongodb as a fan out of agents, do not wait on any one agent to finish before continuing work. This needs to be a queue system, with each stage delivering to the queue of the next stage, but never waiting.

@@ -152,7 +152,13 @@ def test_deferred_validator_matches_its_instruction_reference(bundle):
     assert codex["developer_instructions"] == method
     assert claude.endswith(method)
     assert "may use web search" in method
-    assert "change the research queue" in method
+    assert "Never reject, remove, deny, demote, or hide a claim or concept." in method
+    assert "only when a readable passage or other positive evidence" in method
+    assert "missing quote is never evidence" in method
+    assert "harmless punctuation" in method
+    assert "`research_history`" in method
+    assert "`candidate_origin`" in method
+    assert "Finish after the authorized census\nis annotated even when findings are unresolved." in method
     for client in ("claude", "codex"):
         shared = bundle / f"plugins/sk/{client}-skills/_shared/references"
         protocol = (shared / "mongo-protocol.md").read_text()

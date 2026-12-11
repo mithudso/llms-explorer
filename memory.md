@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.213 — 2026-12-11 advisory MongoDB claim validation
+
+Bind findings to saved claim and concept revisions in a separate run ledger. A factual contradiction requires affirmative evidence within the same scope. Record inconclusive lookups and material citation defects as notes. Trace unsupported claims and concepts back to their candidate admission records, including unknown provenance where the historical record ends. Validation never changes eligibility or saved research. Delta from v0.22.212. Prompt v168.
+
 ## v0.22.212 — 2026-12-11 existing MongoDB asynchronous research queues
 
 Link research waves to a frozen census and create separately leased next-stage jobs transactionally. A source gap queues the scout. Exact archived snapshots queue resumed research. Exact recorded concept revisions queue independent claim validation and frontier planning. A worker continues with other ready work after committing each handoff. Delta from v0.22.211. Prompt v167.
