@@ -68,7 +68,7 @@ def pending_run(client, attempts):
     return None
 
 
-def launch(rid, url, token, reference, model):
+def launch(rid, url, token, reference, model, parents):
     with tempfile.TemporaryDirectory(prefix="sk-frontier-") as directory, codex_model_catalog("codex", model) as catalog:
         schema = Path(directory) / "schema.json"
         output = Path(directory) / "proposal.json"
@@ -82,9 +82,9 @@ def launch(rid, url, token, reference, model):
         argv[-1:] = ["--output-schema", str(schema), "--output-last-message", str(output), "-"]
         prompt = ("Analyze only frontier run " + rid + ". The host owns its lease and all writes. "
                   "Use read-only library tools. Apply the evidence and scope method below and return the full "
-                  "checked census in the JSON response schema. Use an exact saved concept or its immediate "
-                  "parent for each proposed parent_id. Include pinned sources for each candidate. Do not claim "
-                  "to have written records. The host will save eligible new candidates.\n\n" + reference)
+                  "checked census in the JSON response schema. Allowed parent IDs: " + json.dumps(sorted(parents))
+                  + ". Include pinned sources for each candidate. Do not claim to have written records. "
+                  "The host will save eligible new candidates.\n\n" + reference)
         subprocess.run(argv, cwd=directory, input=prompt, text=True, check=True, timeout=900,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 env={**os.environ, TOKEN_ENV: token, "ENABLE_TOOL_SEARCH": "false"})
@@ -104,28 +104,25 @@ def complete_run(client, rid, url, token, reference, model):
                    "expected_revision": run["revision"], "ttl_seconds": 1200})
     fence = {"run_id": rid, "owner": owner, "lease_token": lease["lease_token"]}
     try:
-        draft = launch(rid, url, token, reference, model)
+        draft = launch(rid, url, token, reference, model, parents)
         rows = draft["rows"]
         if not isinstance(rows, list) or not isinstance(draft["summary"], str) or len(rows) > 64:
             raise ValueError("Nonconforming frontier response")
-        for row in rows:
-            fields = ("name", "description", "rationale")
-            if (any(not isinstance(row.get(k), str) or not row[k].strip() or len(row[k]) > 2000 for k in fields)
-                    or row["parent_id"] not in parents or row["status"] not in {"candidate", "covered", "held", "source-gap"}
-                    or not isinstance(row["source_pins"], list) or len(row["source_pins"]) > 12):
-                raise ValueError("Invalid or out-of-scope frontier response")
         rev = run["revision"]
-        for row in rows:
-            key = hashlib.sha256(row["name"].casefold().strip().encode()).hexdigest()[:24]
+        for position, row in enumerate(rows):
+            fields = ("name", "description", "rationale")
+            if (not isinstance(row, dict) or any(not isinstance(row.get(k), str) or len(row[k]) > 2000 for k in fields)
+                    or row.get("parent_id") not in parents or row.get("status") not in {"candidate", "covered", "held", "source-gap"}
+                    or not isinstance(row.get("source_pins"), list) or len(row["source_pins"]) > 12):
+                match = row if isinstance(row, dict) else {}
+                row = {"name": str(match.get("name", ""))[:500], "parent_id": str(match.get("parent_id", ""))[:180],
+                       "description": str(match.get("description", ""))[:2000], "ordinal": position,
+                       "status": "needs-scope-review", "rationale": "Candidate falls outside the fenced scope or response limits"}
+            key = hashlib.sha256(f"{position}:{row['name'].casefold().strip()}".encode()).hexdigest()[:24]
+            if row["status"] == "candidate" and (not row["name"].strip() or len(row["name"]) > 500
+                                                    or not readable_pins(client, row["source_pins"])):
+                row.update(status="source-gap", rationale="Candidate needs a bounded name and readable exact source pins")
             if row["status"] == "candidate":
-                if len(row["name"]) > 500 or not row["source_pins"]:
-                    raise ValueError("A new frontier concept needs a bounded name and ingested evidence")
-                for pin in row["source_pins"]:
-                    if not re.fullmatch(r"[0-9a-f]{64}", pin["snapshot_sha256"]):
-                        raise ValueError("Invalid frontier source pin")
-                    source = client.call("research_source_get", {**pin, "max_chars": 1})
-                    if source.get("snapshot_sha256") != pin["snapshot_sha256"]:
-                        raise ValueError("Frontier candidate lacks a readable exact snapshot")
                 exact = client.call("research_search", {"query": row["name"], "mode": "keyword", "top": 8})
                 match = next((hit for hit in exact["hits"] if hit["name"].casefold() == row["name"].casefold()), None)
                 if match:
@@ -142,6 +139,23 @@ def complete_run(client, rid, url, token, reference, model):
     finally:
         write(client, "research_run_lease", {"run_id": rid, "owner": owner, "action": "release",
                                             "token": lease["lease_token"]})
+
+
+def readable_pins(client, pins):
+    if not pins:
+        return False
+    for pin in pins:
+        if (not isinstance(pin, dict) or set(pin) != {"source_id", "snapshot_sha256"}
+                or not isinstance(pin["source_id"], str) or not re.fullmatch(r"src:[0-9a-f]{16}", pin["source_id"])
+                or not isinstance(pin["snapshot_sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", pin["snapshot_sha256"])):
+            return False
+        try:
+            source = client.call("research_source_get", {**pin, "max_chars": 1})
+        except ClientError:
+            return False
+        if source.get("snapshot_sha256") != pin["snapshot_sha256"]:
+            return False
+    return True
 
 
 def process(client, url, token, state_dir, reference, model, *, check=False):

@@ -231,9 +231,10 @@ def test_frontier_worker_host_applies_only_scoped_candidate_rows(bundle, monkeyp
 
     calls.clear()
     proposal["parent_id"] = "c:unrelated"
-    with pytest.raises(ValueError, match="out-of-scope"):
-        worker.complete_run(Client(), rid, "https://example.test", "bearer", "method", "model")
-    assert [name for name, _ in calls] == ["research_run_lease", "research_run_lease"]
+    worker.complete_run(Client(), rid, "https://example.test", "bearer", "method", "model")
+    assert [name for name, _ in calls] == ["research_run_lease", "research_run_item_put",
+                                         "research_run_checkpoint", "research_run_lease"]
+    assert calls[1][1]["data"]["status"] == "needs-scope-review"
 
 
 def test_reference_drift_requires_explicit_sync(source_repo):
