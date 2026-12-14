@@ -185,8 +185,9 @@ class WorkflowAgentsTests(unittest.TestCase):
         order = [body.index(h) for h in headings]
         self.assertEqual(order, sorted(order))
         self.assertIn("## Budget gate\n\nRequire a budget.\n\n- item\n\n## Reuse", body)
-        other = agents.body_for(catalog, catalog["agents"][1])
-        self.assertIn(f"Definition version: {catalog['version']}", other)
+        unversioned = next(a for a in catalog["agents"][1:] if "version" not in a)
+        other = agents.body_for(catalog, unversioned)
+        self.assertIn(f"Definition version: {catalog['version']}\n\nMode: ", other)
 
     def test_invalid_extra_sections_rejected(self):
         for bad, message in (
@@ -246,6 +247,27 @@ class WorkflowAgentsTests(unittest.TestCase):
             )
         for relative, data in old.items():
             self.assertEqual((self.root / relative).read_bytes(), data)
+
+    # --- 1.2.0: per-agent delta line ------------------------------------------------------------
+
+    def test_delta_renders_on_the_line_after_the_version(self):
+        def modify(data):
+            data["agents"][0].update(version="1.0.1", delta="1.0.0 to 1.0.1; stop sooner.")
+
+        catalog = agents.load_catalog(self.altered_catalog(modify))
+        body = agents.body_for(catalog, catalog["agents"][0])
+        self.assertIn(
+            "Definition version: 1.0.1\nDelta: 1.0.0 to 1.0.1; stop sooner.\n\nMode: ", body
+        )
+        plain = next(a for a in catalog["agents"][1:] if "delta" not in a)
+        other = agents.body_for(catalog, plain)
+        self.assertNotIn("\nDelta: ", other.split("## Shared", 1)[0])
+
+    def test_invalid_delta_rejected(self):
+        for bad in ("", "  ", "two\nlines", 3):
+            path = self.altered_catalog(lambda d, bad=bad: d["agents"][0].update(delta=bad))
+            with self.assertRaisesRegex(ValueError, "delta"):
+                agents.load_catalog(path)
 
     def test_shipped_history_covers_the_current_rendering(self):
         history = agents.load_history()

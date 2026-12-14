@@ -1,7 +1,7 @@
 # Workflow agents
 
-Version: 1.1.0
-Delta: 1.0.0 to 1.1.0; per-agent `version` and `extra_sections` in the catalog, `install --update` for recorded earlier renderings, `record-history`.
+Version: 1.2.0
+Delta: 1.1.0 to 1.2.0; optional per-agent one-line `delta`, rendered as a `Delta:` line under `Definition version:`.
 
 The versioned catalog is the authoring source. The installed Claude Markdown remains compatible with the existing Claude-to-Codex asset migration. Codex receives the same description and instruction body in its native TOML form. No model, permissions, hooks, MCP servers or existing agent definitions are changed by installation.
 
@@ -41,7 +41,7 @@ Installation writes eleven files under /Users/mitch/.claude/agents and eleven un
 
 ### Updating installed definitions
 
-The catalog is the authoring source, and since 1.1.0 it can carry everything a hand-extended definition needs: an agent's own `version` (otherwise the top-level `version` is used) and `extra_sections`, a list of `{"heading", "body", "after"}` objects inserted after the named standard section (`after` defaults to `Route elsewhere`). Port a hand edit into the catalog first, then confirm the rendering reproduces the installed file byte for byte:
+The catalog is the authoring source, and since 1.1.0 it can carry everything a hand-extended definition needs: an agent's own `version` (otherwise the top-level `version` is used), an optional one-line `delta` (rendered as `Delta: <text>` directly under the version line, since 1.2.0) and `extra_sections`, a list of `{"heading", "body", "after"}` objects inserted after the named standard section (`after` defaults to `Route elsewhere`). Port a hand edit into the catalog first, then confirm the rendering reproduces the installed file byte for byte:
 
 ```sh
 python3 /Users/mitch/dev/llms-explorer/scripts/workflow_agents.py render --output /tmp/workflow-agents-render
