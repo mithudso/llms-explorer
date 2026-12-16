@@ -9,6 +9,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from starlette.testclient import TestClient
+from test_protocol import READ, WRITE, rpc
+from test_run_protocol import content as rpc_content
+from test_store_core import Database, _sourced_draft_for_finish
+
+from research_library_service.mcp_server import create_server, http_app
+from research_library_service.service import Service
+from research_library_service.store import LibraryStore
 
 REPO = Path(__file__).absolute().parents[3]
 SERVICE = REPO / "hub/research-library"
@@ -106,6 +114,113 @@ def test_exported_client_roots_contain_all_references_and_exact_aliases(bundle):
                 bundle / str(contract.ROUTER) / f"references/{name}.md").read_bytes()
     assert not (bundle / "plugins/sk/skills").exists()
 
+
+@pytest.fixture
+def native_sk(bundle):
+    guide = (bundle / str(contract.ROUTER) / "references/mongo-protocol.md").read_text()
+    store = LibraryStore(Database())
+    service = Service(store=store, config={}, bridge={})
+    app = http_app(create_server(service), READ, WRITE, allowed_hosts=["testserver"])
+
+    with TestClient(app) as client:
+        def call(name, **arguments):
+            return rpc_content(rpc(client, WRITE, "tools/call", {"name": name, "arguments": arguments}))
+
+        def two_pages(name, collection="items"):
+            # Use the field specified by the shipped table against two real MCP pages.
+            row, = [line for line in guide.splitlines() if line.startswith("| `") and f"`{name}`" in line]
+            cursor = row.split("|")[2].strip(" `")
+            first = call(name, limit=1)
+            assert first[cursor]
+            second = call(name, limit=1, after=first[cursor])
+            assert not second[cursor]
+            if collection == "items":
+                assert "`has_more: false`" in row
+                assert first["has_more"] and not second["has_more"]
+            assert len(first[collection]) == len(second[collection]) == 1
+            return first[collection] + second[collection]
+
+        yield SimpleNamespace(store=store, guide=guide, call=call, two_pages=two_pages)
+
+
+def test_guide_inventory_cursors_and_receipts_match_public_mcp(native_sk):
+    store, call, guide = native_sk.store, native_sk.call, native_sk.guide
+    cid, token, draft = _sourced_draft_for_finish(store, owner="mcp:fixture")
+    other = store.concept_create("Another concept")
+    oid = other["_id"]
+    lease = store.lease_acquire([oid], "mcp:fixture")
+    store.queue_put(oid, expected_revision=other["revision"], lease_token=lease["tokens"][oid])
+    assert {row["_id"] for row in native_sk.two_pages("research_concept_list")} == {cid, oid}
+    result = call("research_finalize", concept_id=cid, expected_revision=draft["revision"],
+                  lease_token=token, owner="fixture")
+    saved = call("research_concept_get", concept_id=cid)
+    assert saved["revision"] == result["revision"]
+    assert saved["completion"]["status"] == "recorded"
+    assert saved["completion"]["claim_validation"] == "pending"
+    rows = {row["concept_id"]: row for row in native_sk.two_pages("research_queue_list")}
+    assert rows[cid]["status"] == "completed" and rows[oid]["status"] == "queued"
+    assert rows[cid]["concept_revision"] == saved["revision"]
+    assert "`status: completed` and `concept_revision`" in guide
+
+
+def test_guide_allows_completion_without_a_queue_row(native_sk):
+    store, call = native_sk.store, native_sk.call
+    doc = store.concept_create("Unqueued work")
+    cid = doc["_id"]
+    token = store.lease_acquire([cid], "mcp:fixture")["tokens"][cid]
+    url = "https://example.test/unqueued"
+    quote = "Evidence for unqueued work."
+    source = store.source_put(url, quote)
+    pin = {"url": url, "source_id": source["source_id"], "snapshot_sha256": source["snapshot_sha256"],
+           "start": 0, "end": len(quote), "quote": quote, "extraction_status": "complete"}
+    draft = store.claim_mutate(cid, "add", {"text": quote, "sources": [url], "evidence": [pin]},
+                               expected_revision=doc["revision"], lease_token=token)
+    assert not call("research_queue_list")["items"]
+    saved = call("research_finalize", concept_id=cid, expected_revision=draft["revision"],
+                 lease_token=token, owner="fixture")
+    assert saved["completion"]["status"] == "recorded"
+    assert not call("research_queue_list")["items"]
+    assert "Never create a missing row" in native_sk.guide
+
+
+def test_guide_run_cursor_and_lease_fields_match_public_mcp(native_sk):
+    call, guide = native_sk.call, native_sk.guide
+    runs = [call("research_run_create", mode="dr", subject=topic, prompt=topic, owner="fixture")
+            for topic in ("First topic", "Second topic")]
+    assert {row["_id"] for row in native_sk.two_pages("research_run_list", "runs")} == {
+        item["run"]["_id"] for item in runs}
+    run = runs[0]["run"]
+    args = {"run_id": run["_id"], "owner": "fixture", "expected_revision": run["revision"]}
+    guide = " ".join(guide.split())
+    assert "`renew` and `release`, pass that value as `token`" in guide
+    assert "`research_artifact_put`, pass it as `lease_token`" in guide
+    renewed = call("research_run_lease", **args, action="renew", token=runs[0]["lease_token"])
+    updated = call("research_run_checkpoint", **args, lease_token=renewed["lease_token"],
+                   patch={"state": "running"})
+    args["expected_revision"] = updated["run"]["revision"]
+    released = call("research_run_lease", **args, action="release", token=renewed["lease_token"])
+    assert released["lease"]["status"] == "released"
+
+
+def test_both_exports_preserve_open_gaps_and_optional_outputs(bundle):
+    for client in ("claude", "codex"):
+        root = bundle / f"plugins/sk/{client}-skills"
+        for mode in contract.MODES:
+            guide = " ".join((root / mode / "SKILL.md").read_text().split())
+            assert "Stop before scout requests, paid calls, leases, writes or bookkeeping" in guide
+            assert "`research_finalize`" in guide
+            assert "any existing queue row" in guide
+            assert "Claim validation runs separately" in guide
+            assert "Compile, export, install or index only on explicit request" in guide
+        shared = root / "_shared/references"
+        cfe = " ".join((shared / "cfe.md").read_text().split())
+        assert "failed, held, paused, STOP, other-owned, unscored or unresolved" in cfe
+        assert cfe.index("`BUDGET_EXHAUSTED`") < cfe.index("`PARTIAL`") < cfe.index("`SATURATED-COVERAGE`")
+        assert "unanswered competency question" in cfe
+        suite = " ".join((shared / "full-suite.md").read_text().split())
+        assert "An unrequested stage creates no outstanding work" in suite
+        assert "every requested stage has a verified receipt" in suite
+        assert "Save requested skills and reports as Mongo artifacts" in suite
 
 
 def test_both_exports_reserve_outside_lookup_for_scouts(bundle):

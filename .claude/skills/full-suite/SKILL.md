@@ -4,8 +4,8 @@ description: >-
   TRIGGER: "/full-suite X", "do a full suite on X", "concept map plus skills and llms packs", "fully exhaust X with artifacts".
   SKIP: one named topic → dr; family gaps without llms packs → concept-family-explorer; one existing llms file or corpus concept extraction → llms-txt-tooling (references/llms-deep-optimizer/llms-deep-optimizer.md; references/llms-concept-abstractor/llms-concept-abstractor.md); cited report only → deep-research; tree rebalance only → skill-tree-architect; audit this skill → skill-optimizer.
 name: full-suite
-version: "1.3.0"
-updated: "2026-11-27"
+version: "1.3.1"
+updated: "2026-12-15"
 model: claude-opus-5-5
 effort: xhigh
 category: meta
@@ -88,15 +88,15 @@ domains get checked or what gets seeded.
 
 Same as `concept-family-explorer`, passed straight through: **subject** (required), **budget**
 (`maxConcepts`, `maxRounds`, `--budget-minutes=N`), **threshold** (Concept Viability Score
-floor), **dryRun**. One addition:
+floor), **dryRun**. Additional options include
 
-- `--no-scout` — skip Step 0 (the frontrunner pass) and go straight to Step 1. Use when the
-  subject has no discoverable web-facing domains (an internal-only or purely conceptual
-  subject) — the scout would spend a batch of calls finding nothing.
+- `--no-scout` — skip Step 0. Pass this restriction to CFE and every delegate.
+  Use stored evidence alone and report any missing passages.
 - `--no-agy` — run Step 0 with the Haiku fallback instead of the Antigravity fan-out. Use when Antigravity is unavailable, unauthenticated or unwanted for this subject; the `llms.txt` probe still runs.
 
-`dryRun` propagates: Step 0 still runs (it's cheap and the plan benefits from it), but Steps
-2–4 do not.
+For `--dryRun` or `--dry-run`, skip Step 0 and run Step 1 only. Use stored
+evidence and read-only inventory. No scouts, probes, leases, writes, telemetry,
+paid calls or index operations. Present the scored plan and stop before Step 2.
 
 ## Step 0 — Frontrunner scout (outsourced to Antigravity)
 
@@ -108,13 +108,14 @@ scripted probe, not in this session, so it costs none of this run's context and 
 budget or quality bar.
 
 1. Run `concept-family-explorer --dryRun` first (Step 1, brought forward) to get the scored,
-   capped concept list — the scout must not scout concepts CFE would reject anyway.
+   eligible concept list. Check stored primary passages for each candidate.
+   Scout only unresolved gaps. If none remain, proceed directly to Step 1.
 2. Run `python3 ~/.claude/skills/research-scout/scripts/agy_fanout.py doctor`. Exit 0 and no `--no-agy`: continue. Otherwise use the fallback below.
 3. **Fan out.** `python3 ~/.claude/skills/research-scout/scripts/agy_fanout.py run --preset full-suite --concept "<c1>" --parent "<subject>" --concept "<c2>" --parent "<subject>" ...`
-   for every selected concept. Up to three sibling concepts share an agent; each cluster gets a `domains` agent and a
+   for each unresolved gap. Up to three sibling concepts share an agent; each cluster gets a `domains` agent and a
    `primary` agent. Add `--background` and join with `status <run-dir> --wait <seconds>` to work in parallel. The run skips
    concepts that already have a scouted bundle newer than 14 days and refuses any concept containing a private term
-   (exit 3, nothing sent: rename it or scout it without Antigravity).
+   (exit 3). Respect a refusal across providers. Do not rename, retry or dispatch refused material elsewhere.
 4. **Probe.** `python3 ~/.claude/skills/research-scout/scripts/agy_fanout.py probe-llms --from-run <run-dir> --mirror`. A script, not an agent, checks `/llms.txt` and
    `/llms-full.txt` on every authority host the agents found (www and bare twins, apex fallback, redirects followed, HTML
    soft 404s rejected) and mirrors each found `llms.txt` to `~/.claude/skill-consolidation/mirrors/<host>.md`. A controlled
@@ -127,7 +128,7 @@ budget or quality bar.
 6. Report the agent count, tokens, refusals and failures, and the probe hit rate (hosts with a fast-path `llms.txt`). All are
    informational; none gates anything below.
 
-**Fallback: Haiku scouts.** Use only when `doctor` fails, `--no-agy` is set, or the fan-out exits 4 or 5. For each selected
+**Fallback: Haiku scouts.** Use only when `doctor` fails, `--no-agy` is set, or the fan-out exits 4 or 5. For each unresolved
 concept identify 1–3 candidate authority domains (from the concept name when it names a product or company, else have the source scout resolve "<concept> official docs/site"; a concept with no obvious domain gets no scout pass). Dispatch one Agent per
 concept with a candidate domain, **model: haiku**, at most 4 concurrent, with this brief, verbatim:
    > "Check `<domain>/llms.txt` and `<domain>/llms-full.txt` (WebFetch, not search). A 404 on
@@ -146,14 +147,14 @@ over the same domains regardless: where it disagrees with a Haiku "not found", t
 
 ## Step 1 — Plan (delegate)
 
-Reuse the `--dryRun` result from Step 0.1 rather than a second call. If `--no-scout` skipped
+Reuse the `--dryRun` result from Step 0.1 rather than a second call. If a preview or `--no-scout` skipped
 Step 0, run `concept-family-explorer --dryRun` here instead.
 
 ## Step 2 — Exhaust the family (delegate)
 
 Invoke `concept-family-explorer` for real (drop `--dryRun`) with the same subject/budget/
-threshold. Let it run to one of its own exit statuses (`SATURATED`, `BUDGET_EXHAUSTED`,
-`SATURATION-DISSENT`, etc. — its vocabulary, not a new one). It already: fans out to `/dr` per
+threshold. Pass through `--no-scout` when set. Keep its exact verdict (`SATURATED-COVERAGE`, `SATURATED-FRONTIER`, `PARTIAL`, `BUDGET_EXHAUSTED`,
+`SATURATION-DISSENT` or `LOCK-HELD`). It already: fans out to `/dr` per
 selected concept (capped at 4 concurrent, its own convention), persists each return, re-expands
 the frontier and loops until saturated, runs `skill-optimizer` + `prompt-deep-optimizer` on
 every changed skill (its Step 9), rebalances the tree via `skill-tree-architect` (Step 9b), and
@@ -235,9 +236,10 @@ research) → `llms-concept-abstractor` direct. Auditing *this* skill itself →
 
 ## Edge cases
 
-- **Subject with no web-facing family** (a purely internal or academic subject): `--no-scout`;
-  Steps 1–2 use ingested material. Return any missing passages to the source scout.
-- **CFE exits `SATURATION-DISSENT` or `BUDGET_EXHAUSTED`**: proceed to Steps 3–4 anyway, but
+- **Subject with no web-facing family** — `--no-scout` keeps the whole run on
+  stored evidence. Preserve unresolved gaps.
+- **CFE exits `PARTIAL`, `SATURATION-DISSENT` or `BUDGET_EXHAUSTED`** — retain
+  the verdict. When authorized and within the remaining budget, continue
   only over the concepts CFE actually completed — report the incomplete set as CFE reports it,
   never re-run CFE's loop from here.
 - **A concept's pack (Step 3) is far larger than its sibling packs**: `/lca`'s own Step 6 family
@@ -255,5 +257,5 @@ research) → `llms-concept-abstractor` direct. Auditing *this* skill itself →
   packs, family rollup.
 - `/full-suite "internal deployment pipeline" --no-scout --budget-minutes=45` — no public web
   presence to scout, time-boxed.
-- `/full-suite "conformal prediction" --dryRun` — scout + scored plan only, no research spend.
-- `/full-suite "internal pricing model" --no-agy` — keep the scout in this session on the Haiku fallback.
+- `/full-suite "conformal prediction" --dryRun` — read-only scored plan, no scouting or writes.
+- `/full-suite "public project history" --no-agy` — keep the scout in this session on the Haiku fallback.

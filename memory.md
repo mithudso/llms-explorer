@@ -1,5 +1,11 @@
 # Memory
 
+## v0.22.214 — 2026-12-15 research skill optimizer sweep
+
+The research portion covers the SK 1.0.12 router and client commands, coworker kit 1.0.6, and local research skills. Match the public MCP cursor fields and run lease parameters. Verify a saved revision and any existing queue row, keep claim validation independent and require explicit scope for exports. Dry runs stop before scouts, leases and writes. Failed or held work and unanswered competency questions prevent saturation. Preserve dissent and budget verdicts before reporting partial coverage.
+
+Offline checks exercise the public MCP protocol against an in-memory store, both generated client copies and the local preview rules. No shared research, deployment, indexing or installed copy changed in this sweep. Deliver the verified source through the repository workflow. Installation or deployment remains separate. Delta from v0.22.213. Prompt v169.
+
 ## v0.22.213 — 2026-12-11 advisory MongoDB claim validation
 
 Bind findings to saved claim and concept revisions in a separate run ledger. A factual contradiction requires affirmative evidence within the same scope. Record inconclusive lookups and material citation defects as notes. Trace unsupported claims and concepts back to their candidate admission records, including unknown provenance where the historical record ends. Validation never changes eligibility or saved research. Delta from v0.22.212. Prompt v168.

@@ -41,10 +41,10 @@ placement:
   must be installed (the helper refuses an uninstalled one — it would make the
   node's "read the skill" link dead). Include `childConcepts` the `/dr` run
   discovered: known-but-unresearched children become the tree's **frontier**.
-- `queue` — only above-threshold gaps the run did not reach
-  (`BUDGET_EXHAUSTED`, `SATURATION-DISSENT`). Below-threshold skips are
-  saturation evidence for the report, **not** queue entries — queueing them
-  would flood the frontier with concepts the run judged not worth researching.
+- `queue` — only eligible above-threshold gaps left unresearched on
+  `BUDGET_EXHAUSTED` or `SATURATION-DISSENT`. Preserve failed, held, paused,
+  STOP, other-owned and unresolved work in the report without requeueing it.
+  Scored skips explain selection only and stay out of the queue.
 - `scores` (optional, **write it every run**) — `{"<concept>": {"cvs": 3.85, "decision":
   "RESEARCH", "neighborhood": "children"}}` for every row of the run's scored gap table,
   skipped rows included. The helper stores the Concept Viability Score on the concept's node

@@ -148,6 +148,45 @@ class SyncTests(unittest.TestCase):
         self.assertIn("SKIP:", folded)
 
 
+class ResearchGuideTests(unittest.TestCase):
+    """Cover both installed-source variants without dispatching a worker."""
+
+    def test_previews_stop_before_scouts_and_writes(self):
+        for host in (".claude", ".agents"):
+            for mode in sync.SKILLS:
+                path = REPO / host / "skills" / mode / "SKILL.md"
+                with self.subTest(path=path):
+                    guide = path.read_text()
+                    inputs, dispatch = guide.split("## Research scout handoffs", 1)
+                    self.assertIn("`--dryRun`", inputs)
+                    self.assertIn("`--dry-run`", inputs)
+                    self.assertIn("`--no-scout`", dispatch.split("Before discovery", 1)[0])
+                    if mode == "concept-family-explorer":
+                        self.assertIn("Skip all scout handoffs, probes, paid calls", inputs)
+                        self.assertIn("Skip this section for previews", dispatch)
+                        self.assertLess(dispatch.index("**If `dryRun`"), dispatch.index("### Step 6"))
+                        self.assertIn("unresolved in-scope gaps block both saturation verdicts", guide)
+                        self.assertIn("report `PARTIAL`", guide)
+                        self.assertIn("`BLOCKED` for `PARTIAL`", guide)
+                        refs = path.parent / "references"
+                        for name in ("scoring-rubric.md", "tree-sync.md"):
+                            self.assertNotIn("saturation evidence", (refs / name).read_text())
+                    else:
+                        self.assertIn("Stop before any scouts, model calls, leases or writes", inputs)
+                        self.assertIn("Do not invoke the local runner", inputs)
+
+    def test_both_suite_entrypoints_skip_step_zero_and_preserve_partial_coverage(self):
+        for name in ("full-suite/SKILL.md", "llms-txt-tooling/references/full-suite.md"):
+            with self.subTest(name=name):
+                guide = (REPO / ".claude/skills" / name).read_text()
+                inputs, scout = guide.split("## Step 0", 1)
+                self.assertIn("`--dryRun` or `--dry-run`, skip Step 0 and run Step 1 only", inputs)
+                self.assertIn("No scouts, probes, leases, writes, telemetry", inputs)
+                self.assertIn("Pass through `--no-scout`", scout)
+                self.assertIn("CFE exits `PARTIAL`", scout)
+                self.assertLess(scout.index("If no permitted pack exists"), scout.index("/ldo --family"))
+
+
 class AdapterTests(unittest.TestCase):
     def test_mongo_parent_uses_stable_id_then_exact_legacy_title_then_alias(self):
         compiler = module_at("mongo_parent_precedence", REPO / "scripts/codex_dr_artifacts.py")

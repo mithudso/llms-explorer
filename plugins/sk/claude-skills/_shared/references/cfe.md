@@ -95,11 +95,17 @@ row with CVS and next action; drain persistence for all in-flight returns. Skip
 optional optimization/rebalance when time is exhausted and mark that work owed.
 Required preservation and reporting still run.
 
-`SATURATED-COVERAGE` means only coverage of the mapped family: every candidate is
-HAVE, qualified/researched, explicit SKIP or logged failed, no rows are undecided,
-and every competency question resolves to HAVE or qualified researched evidence.
-Failures remain failures in the report. This verdict says nothing about unnamed
-concepts beyond the map.
+Before either saturation verdict, reconcile the full mapped family. A failed,
+held, paused, STOP, other-owned, unscored or unresolved in-scope gap stays open.
+An unanswered competency question also counts as an open gap.
+Continue with eligible work. If no ready work remains and any gap is open,
+report `PARTIAL` with the outstanding IDs, reasons and next actions. Preserve
+budget and dissent verdicts above and never override a STOP or hold.
+
+`SATURATED-COVERAGE` covers only the mapped family. Every candidate must be
+HAVE, researched with a saved receipt, or an explicit scored SKIP under the
+threshold or hard gates. A SKIP accounts for selection only. Each competency
+question must resolve to evidence from a HAVE or researched concept.
 
 `SATURATED-FRONTIER` requires all of the following:
 

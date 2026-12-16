@@ -96,7 +96,8 @@ CVS — an attractive concept `/dr` cannot source is wasted budget. Likewise
 
 **Decisions:** `RESEARCH` (above threshold, gated) · `REFRESH` (STALE + above
 threshold) · `SKIP` (below threshold, or failed a hard gate). Record the score
-and reason for every candidate — skips are saturation evidence.
+and reason for every candidate. A skip explains selection and supplies no
+evidence toward a competency question.
 
 ## Tie-breaking
 

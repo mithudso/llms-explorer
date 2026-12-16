@@ -58,11 +58,15 @@ variant ⇒ HAVE or STALE, not GAP.
   score Novelty as decay-risk, decision REFRESH if above threshold.
 - **GAP** — no coverage anywhere → a true gap; score normally.
 
-## The three saturation conditions
+## Stop conditions
 
-Saturation is the stop condition. Evaluate after each frontier re-expansion
-(Step 8). Stop when **any** holds — but report *which* one, because they mean
-different things.
+Check STOP and holds first. Preserve corroborated dissent when the budget
+expires, then check all caps before either saturation verdict. Failed, held,
+paused, STOP, other-owned, unscored and unresolved in-scope gaps block both
+verdicts. Include unanswered competency questions as open gaps.
+When no eligible work remains with any of these gaps open, return
+`PARTIAL` and list each affected identity, reason and next action.
+A preview can never establish saturation.
 
 ### 1. Frontier saturation (the strong signal)
 **Two consecutive** re-expansion rounds (Step 7) each produced **zero new gaps
@@ -121,14 +125,10 @@ different model family per
 egress-confidentiality precondition before sending family content off-host.
 
 ### 2. Coverage saturation
-Every node in the mapped family is now in a terminal state: HAVE, researched-
-this-run, decision-SKIP (a logged deliberate skip — below threshold **or
-hard-gated**, e.g. Novelty 0 at CVS ≥ threshold), or **failed (a logged failed
-gap — Step 6 terminal, not a hole)**. Nothing is left undecided — AND every Step 1 competency question in
-`~/.claude/skill-consolidation/evals/<subject-slug>.cq.md` resolves to a HAVE or
-researched node. This is exhaustive coverage of the *mapped* family — weaker than
-frontier saturation because it cannot speak to concepts the map never named.
-When you stop here, note that the map itself bounded the result.
+Every mapped candidate is HAVE, successfully researched or a deliberate
+scored SKIP under the threshold or hard gates. A SKIP accounts for selection
+only. Every Step 1 competency question must resolve to evidence from a HAVE
+or researched node. This verdict covers only the family on the map.
 
 ### 3. Budget exhausted (soft stop — NOT true saturation)
 An explicit user-supplied `maxConcepts`, `maxRounds`, or wall-clock budget
@@ -172,8 +172,9 @@ skill index and burn enormous time. Guards:
 | dryRun first | recommended | On an unfamiliar subject, plan-only first so the user approves scope before spend. |
 
 State the budget you used in the report so a re-run can pick up where you left
-off. If the user gives no concept or time budget, report that the full scored
-queue was processed. Keep `maxRounds=3` as the separate default for frontier
+off. Without a concept or time budget, report the actual processed and
+outstanding counts against the full scored queue. Keep `maxRounds=3` as the
+separate default for frontier
 re-expansions after the starting snapshot.
 
 ## Dedup against coverage (the cheapest win)

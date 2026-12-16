@@ -5,11 +5,15 @@ description: Explore a topic family through the shared MongoDB research library.
   planning, and breadth across parents, siblings, children, adjacent domains, and
   emerging concepts.
 metadata:
-  version: 1.0.4
-  delta: Save sourced research directly and defer independent claim validation
+  version: 1.0.5
+  delta: Preserve open gaps and preview without dispatch or writes
 ---
 
 # Concept family exploration through MongoDB
+
+For `--dry-run` or a read-only request, return a plan from stored evidence.
+Stop before scout handoffs, paid calls, leases, writes or bookkeeping.
+Otherwise follow the core skill's run checkpoint and coverage ledger rules.
 
 Only designated source scouts may search the web, download and ingest source
 bodies. All other workers operate on pinned ingested passages using the core
@@ -18,9 +22,6 @@ First run the core skill's `library_client.py research source-preflight`
 for each new or resumed question. Read matching ingested primary text.
 Queue only unresolved gaps for a scout, save the continuation and move to ready
 work without waiting. A later researcher resumes when verified pins arrive.
-
-
-For authorized persisted research, save the commissioned prompt, scope, coverage ledger, and resumable continuation in MongoDB concept scope/metadata and queue continuation metadata through owned leases and current revisions. Merge existing metadata deliberately before replacement. Read-only requests do not create bookkeeping writes. Client prompt, memory, and research files are not prerequisites.
 
 Read [the MongoDB library skill](../research-library-mongodb/SKILL.md) and its
 [discovery and coverage contract](../research-library-mongodb/references/discovery.md).
@@ -40,7 +41,7 @@ local-tree orchestration while preserving external research and coverage gates.
    labeling a gap. A strong existing match becomes HAVE or STALE. Unavailable search
    channels leave novelty provisional. Pending canonical family links remain labeled
    candidates; they do not authorize bypassing holds or editing internal flags.
-3. Use independent external discovery to corroborate the map. Inspect primary
+3. Use stored evidence and ask scouts to fill gaps in the map. Inspect primary
    documents, code, standards, research, issues, postmortems, and competing accounts.
    Harvest neighbors from readable evidence and findings from this run. Memory-only
    guesses or an empty top-k result cannot establish a completed discovery round.
@@ -63,13 +64,17 @@ local-tree orchestration while preserving external research and coverage gates.
    the old parent for reparenting. Research may run independently, but reciprocal
    edits are one atomic operation. Read results and update the revision map.
 7. Re-expand only newly discovered candidates after each productive batch. Keep an
-   append-only competency and coverage ledger in MongoDB scope/metadata and queue
-   continuation. Frontier saturation needs two consecutive evidence-grounded empty
-   rounds, a productive prior round, adequate neighborhood coverage, and independent
-   blind corroboration. Coverage saturation needs every enumerated node terminal
-   and every competency question resolved. Report map-bounded results as map-bounded;
-   the open world is not exhausted. Explicit pass/time/count caps yield
-   BUDGET_EXHAUSTED; dissent or missing evidence remains visible.
+   append-only competency and coverage record in the run ledger. Before either
+   saturation verdict, require evidence for every competency question. Account
+   for each mapped candidate as HAVE, researched with a saved receipt, or
+   explicitly skipped under a scoring rule. A skip supplies no evidence.
+   Frontier saturation also needs two consecutive evidence-grounded empty
+   rounds, a productive prior round, adequate neighborhood coverage and
+   independent blind corroboration. Limit coverage claims to the mapped family.
+   Preserve `SATURATION-DISSENT` for unresolved corroborated dissent, then
+   `BUDGET_EXHAUSTED` at an explicit cap. Otherwise, when no eligible work
+   remains, report `PARTIAL` for any failed, held, paused, STOP, other-owned,
+   unscored or unresolved in-scope gap. Include its ID, reason and next action.
 
 Use [direct research completion](../research-library-mongodb/references/research-and-completion.md)
 for each ready concept. Later claim validation runs independently. Report the family map, scored and

@@ -39,8 +39,8 @@ a depth run. Default `maxPasses=6`; honor explicit `--max-passes` and time caps.
    silently broadening or counting them as depth.
 7. Save the completed in-scope claims directly through `research_finalize`.
    Retain the saturation verdict and scope gaps in the run. Move on once the
-   current concept and queue receipt are recorded. Claim validation can
-   run separately later.
+   saved revision and any existing queue row have been verified. Claim
+   validation can run separately later.
 
 Save every pass's prompt, models, source and attempt hashes in the owned run.
 Resume at the next unfinished pass or finalization phase. Do not repeat successful

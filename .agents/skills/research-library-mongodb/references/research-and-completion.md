@@ -129,10 +129,12 @@ what it supports. Record open questions rather than assuming wider coverage.
 ## Save completed research
 
 Call `research_finalize` with the exact current revision and owned lease.
-The service immediately records saved sourced research and completes its queue
-row. Read back `state: complete` and `completion.status: recorded`, then release
-the lease and take the next eligible concept. Historical trusted publication
-receipts remain readable.
+Read back the same concept ID and saved revision with `state: complete` and
+`completion.status: recorded`. Preserve an existing `verified` receipt on
+an idempotent return. If a queue row existed, match its `concept_id`,
+`status: completed` and `concept_revision` to the saved concept. Report
+any mismatch. Never create a row for this check. Release the lease and
+take the next eligible concept. Historical receipts remain readable.
 
 The separate claim-validation agent may use public web sources during a later
 audit. It saves per-claim findings in its own run without changing the saved

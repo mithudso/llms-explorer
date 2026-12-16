@@ -8,8 +8,9 @@ blocker; it does not authorize a fallback to local durable files.
 
 ## Inspect, scope, then begin
 
-For a lookup, status request, preview or `--dry-run`, use read tools only. Do not
-create a run, lease, concept, source, queue item or artifact. Plan from current
+For a lookup, status request, preview or `--dry-run` (`--dryRun`), use read tools
+only. Skip scout requests and dispatch. Do not create a run, lease, concept,
+source, queue item or artifact. Plan from current
 inventory and available evidence, and label unverified discovery leads. A dry run
 does not call paid research or semantic judges and is not a resumable checkpoint.
 
@@ -50,10 +51,20 @@ Search exact names and 2–3 distinctive multiword aliases or expanded abbreviat
 before declaring a gap. A short-token substring is not a match. Inspect strong
 matches with `research_concept_get`; retain exact concept IDs, revisions, parent
 IDs and aliases. Page the complete inventory once at run start, including a
-complete stale sweep when required. Follow every `next_after` cursor until it is
-empty. Frontier re-expansion and pre-dispatch checks recheck only affected
-candidates. An unavailable channel is a recorded dedup gap, not evidence of
-novelty.
+complete stale sweep when required. Keep the same filters and scope for each
+listing. Pass the opaque continuation back as `after`.
+
+| Tools | Continuation | Stop |
+| --- | --- | --- |
+| `research_concept_list`, `research_history`, `research_queue_list` | `next_cursor` | `has_more: false` |
+| `research_related`, `research_frontier`, `research_incomplete` | `next_cursor` | `has_more: false` |
+| `research_run_list`, `research_run_ledger`, `research_artifact_list` | `next_after` | empty cursor |
+
+Consume each page once, including the final page. A short or empty result
+array can still have a continuation. If a required cursor is missing or
+repeats, report the incomplete census and stop that selection. On a stale
+cursor restart that listing and deduplicate by stable IDs. Never infer a
+gap from incomplete results. Recheck affected candidates before dispatch.
 
 ## Worker access
 
@@ -79,6 +90,8 @@ shell/network access, browsers, web-capable MCP servers and delegation. Never
 perform downstream research in an unrestricted coordinator or fall back to a
 general agent. Record unavailable restricted dispatch and missing evidence in the
 run ledger. With `--no-scout`, continue from the ingested corpus alone.
+Skip the handoff below, including queueing a request. Apply the same restriction
+to every delegate and report any remaining evidence gaps.
 
 ## Nonblocking scout handoff
 
@@ -141,10 +154,13 @@ construct an ID from a topic or prefix. Retain any
 returned lease token privately. Otherwise acquire a run lease through
 `research_run_lease(run_id, action="acquire", owner, ...)`.
 
-Use the exact same owner on acquire, renew, checkpoint and release. Renew before
-expiry. Run mutations require `expected_revision`, the live `lease_token`, owner
-and an idempotent `request_id`. A successful mutation returns the new `run`
-document; advance to its revision before the next mutation. Reuse a request ID
+Keep the same owner throughout. The private response field is `lease_token`.
+For `research_run_lease` actions `renew` and `release`, pass that value as
+`token`, with the current `expected_revision`. Renew before expiry. For
+`research_run_checkpoint`, `research_run_item_put` and `research_artifact_put`,
+pass it as `lease_token` with `expected_revision`, owner and an idempotent
+`request_id`. Advance to the returned `run.revision` before the next write.
+Reuse a request ID
 only to retry the identical request after an uncertain transport outcome. A
 revision conflict or expired lease stops writes: reread, reconcile current work,
 and reacquire only when no other owner or hold prevents it. Never steal a lease,
@@ -217,13 +233,19 @@ Existing sourced claims can be reused as stored. Creating or editing a claim
 still checks any exact span supplied with that edit.
 
 Call `research_finalize(concept_id, expected_revision, lease_token, owner,
-request_id)` to save an authored concept and complete its queue entry in the same
-transaction. Read back the concept and check `state: complete` and
-`completion.status: recorded`. The response is immediate. The separate
-`claim_validation: pending` label allows later review, and the originally
-stored claim qualifications and historical receipts stay intact. Release your
-lease and take the next ready concept. Skip the old reviewer, pack construction,
-publication-job polling and new projection steps. Legacy
+request_id)` to save an authored concept and complete any existing queue row
+in one transaction. Read back the same ID and saved revision with
+`research_concept_get`. Check `state: complete` and `completion.status: recorded`
+for new research. Preserve an existing `verified` receipt on an idempotent
+return. If a queue row existed, page `research_queue_list` and match the exact
+`concept_id`, `status: completed` and `concept_revision` to the saved revision.
+Record a mismatch for reconciliation. Never create a missing row for this check.
+
+`claim_validation: pending` allows separate review. Save any commissioned
+deliverable as a Mongo artifact. A local export, host installation or new
+index requires explicit scope. Release the concept lease and take the next
+ready concept. Skip the old reviewer, pack construction and publication-job
+polling during finalization. Legacy
 `research_publication_status` is for reading old jobs.
 
 Keep [claim validation](claim-validation.md) a separate activity. A later agent

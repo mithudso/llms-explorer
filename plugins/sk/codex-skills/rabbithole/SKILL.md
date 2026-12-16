@@ -3,7 +3,7 @@ name: rabbithole
 description: >-
   Deepen one concept through source-bound atomic claims and measured novelty passes, storing its dossier, attempts and continuation in the MongoDB research library.
   TRIGGER: "$sk rabbithole CONCEPT", "SK deepen this concept to exhaustion", "go as deep as possible using the research library".
-  SKIP: family/domain gap discovery to $sk cfe; ordinary one-pass topic research to $sk dr; extraction from a supplied corpus without new research; depth work that names neither SK nor the Mongo research library, which belongs to the global rabbithole skill (local concept tree).
+  SKIP: family/domain gap discovery to $sk cfe; ordinary one-pass topic research to $sk dr; extraction from a supplied corpus without new research; depth work that names neither SK nor the Mongo research library, which belongs to the global rabbithole skill (check its installed storage policy).
 metadata:
   default_model: gpt-6.1-sol
   default_effort: medium
@@ -22,7 +22,8 @@ checkout, shared home directory or local research files are required.
 Use the connected `research_*` MCP tools and inspect their actual schemas. MongoDB
 holds prompts, source snapshots, claims, attempt receipts, checkpoints and output
 artifacts. Preserve exact run/concept identities, ownership and user STOP/holds.
-A lookup, status request or `--dry-run` creates no run, lease or other writes.
+A lookup, status request or `--dry-run` (`--dryRun`) uses stored evidence only.
+Stop before scout requests, paid calls, leases, writes or bookkeeping.
 
 Pass through `--resume RUN_ID`, `--continue-queue`, `--expand-frontier`,
 `--research`, `--dry-run`, `--depth quick|standard|saturate`, `--threshold N`,
@@ -33,7 +34,8 @@ expansion plans candidates by default; `--research` or authorized full-suite sco
 enables its research. Resolve the required subject or run ID before creating a
 run.
 
-Draft CRUD and caller-authored labels do not qualify claims. Use trusted
-finalization and compilation, retain bound gate receipts, and report research,
-question coverage, artifacts, installation and keyword/semantic coverage
-separately. Resume the unfinished phase without repeating accepted paid work.
+Save sourced research through `research_finalize` and verify the concept
+and any existing queue row. Claim validation runs separately. Save requested
+artifacts in MongoDB. Compile, export, install or index only on explicit
+request. Report those outcomes separately from question coverage. Resume
+the unfinished phase without repeating accepted paid work.

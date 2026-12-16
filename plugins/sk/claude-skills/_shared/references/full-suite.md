@@ -9,7 +9,8 @@ Accept the CFE budgets/threshold, `--resume`, `--continue-queue`,
 `--expand-frontier`, `--depth` and `--no-scout`. There is no implicit concept cap.
 Full-suite scope authorizes its selected family research; it does not unpause
 held runs, embedding services or historical vector rebuilds. A dry run is a
-read-only plan: no durable run, scout saves, paid research/judges or index calls.
+read-only plan. Present it from existing evidence and stop before dispatch,
+scouting, leases, writes, paid research, judgments or index calls.
 
 ## Stages
 
@@ -26,13 +27,18 @@ read-only plan: no durable run, scout saves, paid research/judges or index calls
    source-sharing cohorts, scoped alias rechecks, re-expansion and stop gates.
    Save completed concepts directly with `research_finalize`. Preserve the
    cohort census, claims, gaps, scores, stop verdict and recorded revisions.
-4. **Finish the run.** Report saved concepts and separately deferred claim
-   validation. Reconcile the queue and release owned leases. Build new packs
-   only for an explicitly commissioned export. The historical compiler uses
-   existing verified canonical artifacts; saved claim revisions remain usable
-   in native library search.
+4. **Finish the run.** Reconcile the queue and report saved concepts and
+   separately deferred validation. Save requested skills and reports as Mongo
+   artifacts with their evidence pins. Release owned leases after the final
+   checkpoint. Local exports, host installation, pack compilation, rollups and
+   new indexing each require explicit scope. An unrequested stage creates
+   no outstanding work.
 
-## Compiler recovery
+## Compiler recovery for a commissioned export
+
+Use this section only for an explicitly requested compile or export. The
+historical compiler requires verified canonical artifacts. A recorded concept
+alone supports library retrieval but cannot supply a missing compiler proof.
 
 Before dispatch, checkpoint the run ID, owner, `request_id`, expected run
 revision, `rollup` flag, exact concept IDs, revisions and canonical proof hashes,
@@ -70,9 +76,11 @@ lease token private.
   family rollup as pending or partial until the compiler verifies exact unified
   membership. The linked packs count toward topic coverage.
 
-Research completion, qualification, pack compilation, rollup, graph registration,
-skill audit and keyword/semantic coverage are independent required stages. Report
-the full suite complete only when every requested stage has a verified receipt.
+## Completion
+
+Report the full suite complete only when the requested scope is covered and
+every requested stage has a verified receipt. Separate the research verdict
+from any qualification, compilation, rollup, graph, audit or index receipt.
 A deferred required stage leaves the suite partial even when research is accepted.
 Call graph registration verified only from the actual relation/compile receipt.
 Report host skill installation separately from a Mongo skill artifact.
@@ -80,7 +88,6 @@ Report host skill installation separately from a Mongo skill artifact.
 On stage failure, checkpoint its exact inputs and unfinished action, preserving
 accepted artifacts and all paid attempts. Resume compile, rollup, audit or index
 coverage directly; do not rerun paid research because a downstream stage failed.
-Compile permitted accepted concepts after a budget/dissent stop, while retaining
-the outstanding queue and original research verdict. Remote website deployment
-and any client-wide installation require their own requested scope; neither is
-implied by a stored artifact or local/server projection receipt.
+After a budget, dissent or partial stop, preserve the queue and original
+verdict. Compile only explicitly commissioned, eligible concepts within the
+remaining budget. Remote deployment needs its own authorization.

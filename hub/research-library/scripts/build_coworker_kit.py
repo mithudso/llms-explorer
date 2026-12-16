@@ -13,7 +13,7 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 ARCHIVE_ROOT = "MongoDB-Research-Coworker-Kit"
 FORMAT = "mongodb-research-coworker-kit/v1"
 CORE = "research-library-mongodb"
@@ -28,8 +28,8 @@ CANONICAL = Path(".agents/skills") / CORE
 PUBLIC_FILES = ("README.md", "QUICKSTART.md", "TOOLS.md", "install_skills.py")
 PERSISTENCE = (
     "For authorized persisted research, save the commissioned prompt, methods, scope,\n"
-    "coverage ledger, and resumable continuation in MongoDB concept scope/metadata\n"
-    "and queue continuation through owned leases and current revisions. Merge\n"
+    "coverage ledger, and resumable continuation in MongoDB run checkpoints and\n"
+    "keyed ledger rows through owned leases and current revisions. Merge\n"
     "existing metadata deliberately before replacement. Read-only requests do not\n"
     "create bookkeeping writes. Client prompt, source, and research files are not\n"
     "prerequisites.\n\n"
@@ -89,7 +89,7 @@ def portable_asset(name: str, raw: bytes) -> tuple[bytes, list[str]]:
     if name == f"skills/{CORE}/SKILL.md":
         marker = "Read [connection and discovery]"
         text = replace_once(text, marker, PERSISTENCE + marker)
-        transforms.append("mongodb-prompt-method-scope-continuation-v1")
+        transforms.append("mongodb-prompt-method-scope-continuation-v2")
     if name == f"skills/{CORE}/references/discovery.md":
         text = replace_once(text, "settings as `research_library`", "settings as `research-library`")
         text = replace_once(text, OPERATOR_LINKS, PORTABLE_LINKS)

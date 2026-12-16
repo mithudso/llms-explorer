@@ -3,7 +3,7 @@ name: sk
 description: >-
   Research topics, map concept families, deepen one concept, and compile full research suites using the connected MongoDB research library as the durable working store.
   TRIGGER: "$sk dr TOPIC", "$sk cfe SUBJECT", "$sk rabbithole CONCEPT", "$sk full-suite SUBJECT", "continue the SK research queue", "expand the SK frontier".
-  SKIP: ordinary library lookup without research, repository-only code changes, an unrelated document rewrite, or a plain dr, cfe, rabbithole or full-suite request that names neither SK nor the Mongo research library (the global skills keep their runs in local files).
+  SKIP: ordinary library lookup without research, repository-only code changes, an unrelated document rewrite, or a plain dr, cfe, rabbithole or full-suite request that names neither SK nor the Mongo research library (check the global skill's installed storage policy).
 metadata:
   default_model: gpt-6.1-sol
   default_effort: medium
@@ -14,8 +14,9 @@ metadata:
 Use the connected `research_*` MCP tools. MongoDB holds the run, prompts, source
 snapshots, claims, attempts, queues, checkpoints and generated artifacts. A client
 needs no checkout, shared home directory or local research files. The global `dr`,
-`cfe`, `rabbithole` and `full-suite` skills are a different, local-file system:
-a request that names neither SK nor the Mongo research library is theirs.
+`cfe`, `rabbithole` and `full-suite` skills handle requests naming neither SK nor the Mongo
+research library. Resolve the installed global skill and check its storage policy
+before dispatch. It can use local files or MongoDB depending on the installation.
 
 Parse the first word after `$sk` as the mode. Codex also exposes the plugin's
 `dr`, `cfe`, `rabbithole` and `full-suite` skills through `/skills`; namespacing
@@ -28,10 +29,10 @@ Read [mongo-protocol.md](references/mongo-protocol.md) and
 
 | Mode | Outcome | Instructions |
 | --- | --- | --- |
-| `dr` | Source-cited research and an expert skill for a named topic | [dr.md](references/dr.md) |
+| `dr` | Sourced research for one topic and any requested skill artifact | [dr.md](references/dr.md) |
 | `cfe` | Five-neighborhood map, complete scored gap queue, and scoped research | [cfe.md](references/cfe.md) |
 | `rabbithole` | Measured depth inside one concept | [rabbithole.md](references/rabbithole.md) |
-| `full-suite` | Family research, skills, per-concept packs, rollup and index receipts | [full-suite.md](references/full-suite.md) |
+| `full-suite` | Family research and requested artifact, export or index receipts | [full-suite.md](references/full-suite.md) |
 
 `--continue-queue` resumes eligible rows from a frozen queue census;
 `--expand-frontier` plans additional candidates. Read the corresponding sections
@@ -43,7 +44,8 @@ Accept `--resume RUN_ID`, `--dry-run`, `--depth quick|standard|saturate`,
 `--budget-minutes N` and, for `full-suite`, `--no-scout`, where relevant. Preserve
 saved options on resume unless the user changes them. A bare command needs a
 subject or a resolvable run ID; ask for that missing input before creating a run.
-A lookup or status request uses read tools and creates no bookkeeping.
+A lookup, status request or `--dry-run` (`--dryRun`) uses stored evidence only.
+Stop before scout requests, paid calls, leases, writes or bookkeeping.
 
 Invoke the separate claim-validation agent after research is saved when a
 veracity audit is wanted. See [claim validation](references/claim-validation.md).
