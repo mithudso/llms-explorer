@@ -3,7 +3,7 @@ name: sk
 description: >-
   Research topics, map concept families, deepen one concept, and compile full research suites using the connected MongoDB research library as the durable working store.
   TRIGGER: "$sk dr TOPIC", "$sk cfe SUBJECT", "$sk rabbithole CONCEPT", "$sk full-suite SUBJECT", "continue the SK research queue", "expand the SK frontier".
-  SKIP: ordinary library lookup without research, repository-only code changes, an unrelated document rewrite, or a plain dr, cfe, rabbithole or full-suite request that names neither SK nor the Mongo research library (the global skills keep their runs in local files).
+  SKIP: ordinary library lookup without research, repository-only code changes, an unrelated document rewrite, or a plain dr, cfe, rabbithole or full-suite request that names neither SK nor the Mongo research library (check the global skill's installed storage policy).
 metadata:
   default_model: gpt-6.1-sol
   default_effort: medium
@@ -14,8 +14,9 @@ metadata:
 Use the connected `research_*` MCP tools. MongoDB holds the run, prompts, source
 snapshots, claims, attempts, queues, checkpoints and generated artifacts. A client
 needs no checkout, shared home directory or local research files. The global `dr`,
-`cfe`, `rabbithole` and `full-suite` skills are a different, local-file system:
-a request that names neither SK nor the Mongo research library is theirs.
+`cfe`, `rabbithole` and `full-suite` skills handle requests naming neither SK nor the Mongo
+research library. Resolve the installed global skill and check its storage policy
+before dispatch. It can use local files or MongoDB depending on the installation.
 
 Parse the first word after `$sk` as the mode. Codex also exposes the plugin's
 `dr`, `cfe`, `rabbithole` and `full-suite` skills through `/skills`; namespacing

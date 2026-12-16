@@ -3,7 +3,7 @@ name: dr
 description: >-
   Research a named topic with MongoDB-backed sources, claims and resumable attempts. Save a cited skill artifact on request.
   TRIGGER: "$sk dr TOPIC", "SK deep research TOPIC", "research a topic using the Mongo research library".
-  SKIP: family gap mapping to $sk cfe; measured depth inside one concept to $sk rabbithole; ordinary library lookup without research; research that names neither SK nor the Mongo research library, which belongs to the global dr skill (local files).
+  SKIP: family gap mapping to $sk cfe; measured depth inside one concept to $sk rabbithole; ordinary library lookup without research; research that names neither SK nor the Mongo research library, which belongs to the global dr skill (check its installed storage policy).
 metadata:
   default_model: gpt-6.1-sol
   default_effort: medium

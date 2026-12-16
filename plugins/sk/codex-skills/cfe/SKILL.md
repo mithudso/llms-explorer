@@ -3,7 +3,7 @@ name: cfe
 description: >-
   Map a subject's five concept neighborhoods, retain and score every candidate, and research the viable MongoDB-backed gap queue with measured frontier and coverage gates.
   TRIGGER: "$sk cfe SUBJECT", "map the SK concept family", "continue the SK research queue", "expand the SK frontier".
-  SKIP: one ordinary named-topic research to $sk dr; measured single-concept depth to $sk rabbithole; existing tree reorganization without research; mapping that names neither SK nor the Mongo research library, which belongs to the global cfe skill (local concept trees).
+  SKIP: one ordinary named-topic research to $sk dr; measured single-concept depth to $sk rabbithole; existing tree reorganization without research; mapping that names neither SK nor the Mongo research library, which belongs to the global cfe skill (check its installed storage policy).
 metadata:
   default_model: gpt-6.1-sol
   default_effort: medium

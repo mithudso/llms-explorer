@@ -3,7 +3,7 @@ name: full-suite
 description: >-
   Run MongoDB-backed family research. Track requested skill artifacts, pack exports, rollups and index coverage separately.
   TRIGGER: "/sk:full-suite SUBJECT", "SK full suite", "concept map plus research skills, packs and index receipts in the Mongo research library".
-  SKIP: one named topic to sk:dr; family mapping alone to sk:cfe; one existing document or llms-file rewrite; a suite request that names neither SK nor the Mongo research library, which belongs to the global /full-suite (local llms files).
+  SKIP: one named topic to sk:dr; family mapping alone to sk:cfe; one existing document or llms-file rewrite; a suite request that names neither SK nor the Mongo research library, which belongs to the global /full-suite (check its installed storage policy).
 argument-hint: "<subject> [--no-scout] [--depth quick|standard|saturate] [--continue-queue] [--expand-frontier] [--resume RUN_ID] [--dry-run] [--threshold N] [--max-rounds N] [--max-concepts N] [--budget-minutes N]"
 model: claude-sonnet-5-5
 effort: max

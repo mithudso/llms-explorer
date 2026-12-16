@@ -164,3 +164,12 @@ def test_corpus_is_not_part_of_the_exported_kit():
     exported = {str(path) for path in contract.source_map().values()}
     assert not any("sk_trigger_corpus" in name or "test_sk_trigger" in name for name in exported)
     assert not any(name.startswith("hub/research-library/tests/") for name in exported)
+
+
+def test_global_storage_depends_on_the_installed_skill():
+    paths = [REPO / ".agents/skills/sk/SKILL.md", REPO / "plugins/sk/README.md"]
+    paths.extend(guide(client, mode) for client in ("claude", "codex") for mode in MODES)
+    for path in paths:
+        text = path.read_text()
+        assert "installed storage policy" in text, path
+        assert not re.search(r"\(local (?:concept trees?|(?:llms )?files)\)", text), path

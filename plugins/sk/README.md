@@ -30,9 +30,10 @@ runtime, or MCP configuration, and it starts no research on installation.
 
 The four workflows share names with the global `dr`, `cfe`, `rabbithole` and
 `full-suite` skills but do not replace them. The `sk` workflows keep runs, sources,
-claims and outputs in the MongoDB research library. The global skills keep their
-working files and concept trees locally. Each workflow's `SKIP` clause sends a
-request that names neither SK nor the Mongo research library to the global skill.
+claims and outputs in the MongoDB research library. Each workflow's `SKIP` clause
+sends a request that names neither SK nor the Mongo research library to the
+global skill. Check its installed storage policy before starting work. It can
+use local files or MongoDB depending on the installation.
 
 Claude loads `claude-skills/`; Codex loads `codex-skills/`. Each exported skill
 tree includes all its own methodology references. There is deliberately no
