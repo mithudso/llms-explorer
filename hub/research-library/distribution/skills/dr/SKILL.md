@@ -5,13 +5,15 @@ description: Research a named topic with stored or newly acquired primary source
   expertise, and refresh of existing concepts. Use concept-family-explorer for breadth
   and rabbithole for repeated depth.
 metadata:
-  version: 1.0.6
-  delta: Save sourced research directly and defer independent claim validation
+  version: 1.0.7
+  delta: Protect read-only plans and verify optional queue receipts
 ---
 
 # Deep research through the shared library
 
-For authorized persisted research, save the commissioned prompt, scope, coverage ledger, and resumable continuation in MongoDB concept scope/metadata and queue continuation metadata through owned leases and current revisions. Merge existing metadata deliberately before replacement. Read-only requests do not create bookkeeping writes. Client prompt, memory, and research files are not prerequisites.
+For `--dry-run` or a read-only request, return a plan from stored evidence.
+Stop before scout handoffs, paid calls, leases, writes or bookkeeping.
+Otherwise follow the core skill's run checkpoint and coverage ledger rules.
 
 Read [the MongoDB library skill](../research-library-mongodb/SKILL.md), then its
 [discovery](../research-library-mongodb/references/discovery.md),
@@ -59,7 +61,7 @@ local scripts, run folders, trees, or copied skill corpora are not prerequisites
 6. Preserve contradictions and caveats. Check spans and factual scope when authoring. Preserve prior qualifications with their exact revisions.
    Repair only failed claim/source pairs and retain successful evidence and attempts.
 7. Finish sourced work with `research_finalize` and read back the recorded
-   concept and queue receipt. Release the lease and continue. Later claim
+   concept and any existing queue receipt. Release the lease and continue. Later claim
    validation runs in its own queue-independent audit.
 
 Report the resulting concept IDs/revisions, source and claim coverage, held or

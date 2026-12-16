@@ -33,6 +33,14 @@ when researching or finalizing concepts.
 
 ## Essential workflow
 
+For `--dry-run` or a read-only plan, use stored evidence and return the plan
+before any scout requests, paid calls, leases, writes or bookkeeping.
+For authorized research, use the run checkpoint for the commissioned prompt,
+scope, methods, options and continuation. Keep coverage and attempts in the
+keyed run ledger. Run and concept leases are separate. Pass the returned
+`lease_token` as `token` to renew or release a run lease and as `lease_token`
+to checkpoint or update its ledger. Use the current revision for each write.
+
 1. For research, run the installed script's `research source-preflight` command
    first for the target, then read applicable pinned source text. Follow the
    [research method](references/research-and-completion.md) for a source gap.
@@ -59,9 +67,9 @@ when researching or finalizing concepts.
    Return recorded evidence gaps to scouts within the authorized scope. Reuse adequate snapshots and bind atomic claims to their source URL,
    source ID, hash, Unicode character span, and exact quote. Use returned IDs
    and revisions in subsequent operations.
-7. Call `research_finalize` to save sourced claims and close the queue row.
-   Verify the recorded revision and release the concept lease. Separate
-   claim validation is available for a later audit.
+7. Call `research_finalize` to save sourced claims. Verify the recorded
+   revision and any existing queue row using the completion reference.
+   Release the concept lease. Claim validation runs separately on request.
 
 ## Boundaries that change decisions
 
@@ -72,8 +80,8 @@ editing. A path-shaped alias must not become a publication path.
 
 Never claim semantic coverage if `semantic` is false or its channel failed.
 Keyword fallback is useful discovery with provisional novelty judgments.
-Pagination must reach `has_more: false`; restart a graph/frontier enumeration
-if its cursor reports an inventory conflict.
+Inventory pages must reach `has_more: false`. Restart a graph/frontier
+enumeration if its cursor reports an inventory conflict.
 
 Never author `SUPPORTED`, `complete`, gate verdicts, or proof fields as ordinary
 edits. Preserve historical v2/v3/v4 qualifications without upgrading them by

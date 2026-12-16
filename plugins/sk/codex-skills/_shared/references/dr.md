@@ -1,4 +1,4 @@
-# DR: named-topic research to an expert skill
+# DR: named-topic research
 
 Read [mongo-protocol.md](mongo-protocol.md) and [evidence.md](evidence.md).
 Research the named topic within the commissioned scope. Family gap discovery
@@ -62,10 +62,12 @@ The existing Codex merge and scope-check route uses GPT-6.1 Sol medium.
    attempt references under the concept's fenced revision. Broadening twice
    without meeting authority floors blocks that concept. Do not mark a worker
    return or successful write as researched/qualified completion.
-7. Finish with `research_finalize` and read back the recorded concept. Release
-   its lease and proceed with other work. Save claim validation for the
-   separately invoked [agent](claim-validation.md). Build a deliverable only when
-   the user explicitly asks for one.
+7. Finish with `research_finalize` and verify the saved revision and any
+   existing queue row. Release the lease and proceed with other work.
+   Save claim validation for the
+   separately invoked [agent](claim-validation.md). Save a requested skill or
+   report as a Mongo artifact with the claim revisions it uses. Export files
+   or install a skill only on explicit request.
 
 On refresh, preserve accepted historical artifacts and paid attempts. Recheck
 volatile claims, changed applicability and uncovered questions only. Resume from

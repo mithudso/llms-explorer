@@ -4,8 +4,8 @@ description: >-
   TRIGGER: "/rabbithole", "deepen my understanding of X", "exhaust X completely", "go as deep as possible on X".
   SKIP: family/domain gaps → concept-family-explorer; one ordinary research pass → dr; extract concept mentions from an existing corpus → llms-txt-tooling (references/llms-concept-abstractor/llms-concept-abstractor.md); reorganize existing skill tree → skill-tree-architect.
 name: rabbithole
-version: "1.5.0"
-updated: "2026-11-27"
+version: "1.5.1"
+updated: "2026-12-15"
 model: gpt-6.1-sol
 effort: medium
 category: meta
@@ -43,6 +43,13 @@ metadata:
 Read `references/codex-runtime.md` and `references/research-library.md` before executing this workflow. They define
 Codex model selection, shared-source reuse, website completion, and resource paths.
 
+
+## Preview
+
+For `--dry-run` or `--dryRun` return only the concept boundary, baseline gaps and planned questions
+from existing evidence. Stop before any scouts, model calls, leases or writes.
+Do not invoke the local runner even with a dry-run flag. Its brief-generation
+mode can write files. The remaining execution steps apply to real runs only.
 
 ## Look for llms files first
 
@@ -142,6 +149,10 @@ concept ─▶ [1] scope & boundary ─▶ [2] pass 0: broad draft ─▶ [3] pa
 - **noAgyScout** (optional, `--no-agy-scout`) — skip the Antigravity scouting fan-out under "Research scout handoffs"; Pass 0 seeding then follows the unchanged handoff steps.
 
 ## Research scout handoffs
+
+Under `--no-scout`, skip this entire section and use stored evidence only.
+Apply this restriction to all delegates and later steps. Record unresolved
+gaps instead of dispatching a scout, probing websites or queuing requests.
 
 Before discovery, read `~/.claude/skills/research-scout/references/consumer.md`.
 Run `python3 ~/.claude/skills/research-scout/scripts/scout.py seeds --concept "<exact concept>" --parent "<exact parent>"`

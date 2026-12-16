@@ -5,11 +5,15 @@ description: Deepen one concept through its mechanism, parts, limits, failure mo
   depth, or repeated deepening passes; use concept-family-explorer for neighboring
   topics.
 metadata:
-  version: 1.0.4
-  delta: Save sourced research directly and defer independent claim validation
+  version: 1.0.5
+  delta: Protect read-only plans and verify optional queue receipts
 ---
 
 # Deepening one MongoDB concept
+
+For `--dry-run` or a read-only request, return a plan from stored evidence.
+Stop before scout handoffs, paid calls, leases, writes or bookkeeping.
+Otherwise follow the core skill's run checkpoint and coverage ledger rules.
 
 Only designated source scouts may search the web, download and ingest source
 bodies. All other workers operate on pinned ingested passages using the core
@@ -18,9 +22,6 @@ First run the core skill's `library_client.py research source-preflight`
 for each new or resumed question. Read matching ingested primary text.
 Queue only unresolved gaps for a scout, save the continuation and move to ready
 work without waiting. A later researcher resumes when verified pins arrive.
-
-
-For authorized persisted research, save the commissioned prompt, scope, coverage ledger, and resumable continuation in MongoDB concept scope/metadata and queue continuation metadata through owned leases and current revisions. Merge existing metadata deliberately before replacement. Read-only requests do not create bookkeeping writes. Client prompt, memory, and research files are not prerequisites.
 
 Read [the MongoDB library skill](../research-library-mongodb/SKILL.md),
 [versioned evidence edits](../research-library-mongodb/references/versioned-edits.md),
@@ -58,8 +59,8 @@ for existing knowledge, sources, leases, claim changes, scope, and continuation.
 6. Keep the complete accumulated definition, mechanism, history, failures,
    limitations, conflicts, and questions as evidence-bound MongoDB claims/prose.
    Source new claims as they are written.
-   Use `research_finalize` to save sourced claims directly and close the
-   research queue row. Any claim validation later is a separate activity.
+   Use `research_finalize` to save sourced claims directly. Verify the
+   recorded revision and any existing queue receipt. Any claim validation later is a separate activity.
 
 Report depth yield per pass, primary evidence, unresolved disputes and source gaps,
 neighbor handoffs, research stop verdict, and the separate publication outcome.

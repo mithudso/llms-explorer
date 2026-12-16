@@ -28,10 +28,10 @@ Read [mongo-protocol.md](references/mongo-protocol.md) and
 
 | Mode | Outcome | Instructions |
 | --- | --- | --- |
-| `dr` | Source-cited research and an expert skill for a named topic | [dr.md](references/dr.md) |
+| `dr` | Sourced research for one topic and any requested skill artifact | [dr.md](references/dr.md) |
 | `cfe` | Five-neighborhood map, complete scored gap queue, and scoped research | [cfe.md](references/cfe.md) |
 | `rabbithole` | Measured depth inside one concept | [rabbithole.md](references/rabbithole.md) |
-| `full-suite` | Family research, skills, per-concept packs, rollup and index receipts | [full-suite.md](references/full-suite.md) |
+| `full-suite` | Family research and requested artifact, export or index receipts | [full-suite.md](references/full-suite.md) |
 
 `--continue-queue` resumes eligible rows from a frozen queue census;
 `--expand-frontier` plans additional candidates. Read the corresponding sections
@@ -43,7 +43,8 @@ Accept `--resume RUN_ID`, `--dry-run`, `--depth quick|standard|saturate`,
 `--budget-minutes N` and, for `full-suite`, `--no-scout`, where relevant. Preserve
 saved options on resume unless the user changes them. A bare command needs a
 subject or a resolvable run ID; ask for that missing input before creating a run.
-A lookup or status request uses read tools and creates no bookkeeping.
+A lookup, status request or `--dry-run` (`--dryRun`) uses stored evidence only.
+Stop before scout requests, paid calls, leases, writes or bookkeeping.
 
 Invoke the separate claim-validation agent after research is saved when a
 veracity audit is wanted. See [claim validation](references/claim-validation.md).

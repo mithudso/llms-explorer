@@ -16,12 +16,19 @@ related_skills:
   - "rabbithole"
   - "llms-txt-tooling"
   - "research-scout"
-version: "3.7.0"
-updated: "2026-11-27"
+version: "3.7.1"
+updated: "2026-12-15"
 category: meta
 metadata:
   changelog_ref: references/CHANGELOG.md
 ---
+
+## Preview
+
+For `--dry-run` or `--dryRun` return only the topic, existing source coverage and planned questions
+from existing evidence. Stop before any scouts, model calls, leases or writes.
+Do not invoke the local runner even with a dry-run flag. Its brief-generation
+mode can write files. The remaining execution steps apply to real runs only.
 
 ## Look for llms files first
 
@@ -134,6 +141,10 @@ claim evidence before upgrading, and keep the accepted historical artifact intac
 Target wall-clock: quick ≈ 8 min, standard ≈ 10 min per docs-only concept and 30–45 min per escalated one, saturate = whatever the topic needs.
 
 ## Research scout handoffs
+
+Under `--no-scout`, skip this entire section and use stored evidence only.
+Apply this restriction to all delegates and later steps. Record unresolved
+gaps instead of dispatching a scout, probing websites or queuing requests.
 
 Before discovery, read `~/.claude/skills/research-scout/references/consumer.md`
 (repository fallback: `.claude/skills/research-scout/references/consumer.md`).

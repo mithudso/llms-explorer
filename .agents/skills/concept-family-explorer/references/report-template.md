@@ -20,9 +20,9 @@ SKILL body — they are logic, not part of the skeleton below.
 <concept → skill ID (new/updated, hub or standalone) → sources → tree node → persisted (local-sources + SELECTED_SKILLS pin + hub) if repo-native>
 <then the output of `scripts/landing_receipts.py table <run-dir>`: concept · gate · kept · dropped · cost · landed-at (absolute path or `skipped: reason`)>
 
-## Skipped and failed (saturation evidence)
-<deliberate skips: concept → CVS → reason below threshold>
-<failed gaps: concept → /dr failure reason (errored / below authority threshold)>
+## Skipped and failed (open gaps and exclusions)
+<deliberate skips: concept → CVS → threshold or hard gate>
+<open gaps: concept ID → failed, held, paused, STOP, other-owned, unscored or unresolved reason → next action>
 
 ## Optimization results
 <spoke skill → skill-optimizer findings fixed → prompt-deep-optimizer (if any)>
@@ -33,11 +33,11 @@ SKILL body — they are logic, not part of the skeleton below.
 skill-tree-architect handoff row each — never re-filed from here>
 
 ## Saturation verdict
-Reached by: [frontier saturation (SATURATED-FRONTIER) | coverage saturation (SATURATED-COVERAGE) | budget exhausted (BUDGET_EXHAUSTED) | SATURATION-DISSENT] — status token doubles as the telemetry exit_status.
+Reached by: [frontier saturation (SATURATED-FRONTIER) | coverage saturation (SATURATED-COVERAGE) | budget exhausted (BUDGET_EXHAUSTED) | SATURATION-DISSENT | PARTIAL] — record the exact verdict in telemetry `stop_reason`.
 State the per-round new-information rate (new above-threshold gaps /
 cumulative candidates scored) — treat ~5% as a starting default, not
 validated truth.
-Concepts processed: <n>/<explicit maxConcepts | all queued> via <k> /dr calls; <r>/<maxRounds> rounds[; wall <m> min]   ← mandatory line
+Concepts processed: <n>/<explicit maxConcepts | actual queue count> via <k> /dr calls; <r>/<maxRounds> rounds[; wall <m> min]   ← mandatory line
 <if budget: list the unresearched above-threshold queue + suggested re-run; include wall time when budgetMinutes was set>
 
 ## Updated concept tree

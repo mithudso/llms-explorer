@@ -2,6 +2,8 @@
 
 # Changelog
 
+2026-12-15 v1.16.0 → v1.16.1 — Keep previews read-only, preserve open gaps and account for budget and dissent before saturation.
+
 2026-11-27 v1.15.1->v1.16.0 — outsourced scouting and seeding: five neighborhood agents scout the family and cohort seeds run on read-only Antigravity agents through research-scout's `agy_fanout.py`; default on when `doctor` passes, `--no-agy-scout` opts out, `dryRun` may scout; inventory, CVS and saturation rules unchanged; global sync remains separately gated.
 
 2026-11-11 sko repair v1.15.0->v1.15.1 — bounded blind-review repairs and publication-safe scoped trigger corpus; runtime/factual recertification and global sync remain separately gated.

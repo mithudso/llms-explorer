@@ -70,6 +70,15 @@ def test_archive_allowlist_reproducibility_hashes_and_portable_skills(source_rep
         assert manifest["source_revision"] == "a" * 40
         core = files["skills/research-library-mongodb/SKILL.md"].decode()
         assert "commissioned prompt, methods, scope" in core
+        assert "`lease_token` as `token`" in core
+        assert "any existing queue row" in core
+        for mode in builder.MODES:
+            guide = files[f"skills/{mode}/SKILL.md"].decode()
+            assert "`--dry-run`" in guide
+            assert guide.index("Stop before scout handoffs") < guide.index("source-preflight")
+        family = files["skills/concept-family-explorer/SKILL.md"].decode()
+        assert "`PARTIAL`" in family and "unscored or unresolved in-scope gap" in family
+        assert "A skip supplies no evidence" in family
         discovery = files["skills/research-library-mongodb/references/discovery.md"].decode()
         assert "settings as `research-library`" in discovery
         assert "../../../../hub" not in discovery

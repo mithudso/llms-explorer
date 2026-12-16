@@ -16,8 +16,8 @@ related_skills:
   - "rabbithole"
   - "llms-txt-tooling"
   - "research-scout"
-version: "3.7.0"
-updated: "2026-11-27"
+version: "3.7.1"
+updated: "2026-12-15"
 category: meta
 metadata:
   changelog_ref: references/CHANGELOG.md
@@ -26,6 +26,13 @@ metadata:
 Read `references/codex-runtime.md` and `references/research-library.md` before executing this workflow. They define
 Codex model selection, shared-source reuse, website completion, and resource paths.
 
+
+## Preview
+
+For `--dry-run` or `--dryRun` return only the topic, existing source coverage and planned questions
+from existing evidence. Stop before any scouts, model calls, leases or writes.
+Do not invoke the local runner even with a dry-run flag. Its brief-generation
+mode can write files. The remaining execution steps apply to real runs only.
 
 ## Look for llms files first
 
@@ -138,6 +145,10 @@ claim evidence before upgrading, and keep the accepted historical artifact intac
 Measure Codex wall-clock and tokens per run; inherited Claude timings do not predict Codex runtime.
 
 ## Research scout handoffs
+
+Under `--no-scout`, skip this entire section and use stored evidence only.
+Apply this restriction to all delegates and later steps. Record unresolved
+gaps instead of dispatching a scout, probing websites or queuing requests.
 
 Before discovery, read `~/.claude/skills/research-scout/references/consumer.md`
 (repository fallback: `.claude/skills/research-scout/references/consumer.md`).

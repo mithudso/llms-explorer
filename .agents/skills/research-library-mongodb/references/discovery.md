@@ -76,9 +76,11 @@ extra arguments to pass to the tool.
 {"tool":"research_frontier","arguments":{"topic_id":"c:query-planning","scored":"all","limit":100}}
 ```
 
-For every listing, consume `items`, retain each returned ID/revision, and repeat
-with `after` equal to the returned `next_cursor` (or `next_after`) while
-`has_more` is true. Do not construct or decode cursors. Concept/history/queue
+For concept, history, queue, related, frontier and incomplete listings,
+consume `items`, retain each ID/revision and pass `next_cursor` as `after`
+while `has_more` is true. For run, run ledger and artifact lists pass
+`next_after` as `after` until it is empty. A missing or repeated continuation
+when more results are expected leaves that census incomplete. Do not construct or decode cursors. Concept/history/queue
 cursors are different from graph/frontier/incomplete cursors. Keep each cursor
 with its original tool and filters. The latter bind the selected inventory:
 `PAGINATION_CONFLICT` requires restarting that enumeration, not dropping a page.
