@@ -1,5 +1,11 @@
 # Prompts Log
 
+## Prompt v170 — 2026-12-18 research MCP publication and database selection
+
+> Fix  The connected research library exposes seven document and wiki tools but lacks the canonical research leases, trusted finalization and compilation tools.
+
+Delta from prompt v169 to v170.
+
 ## Prompt v169 — 2026-12-15 research skill optimizer sweep
 
 > run the optimizer agent on all of the deep optimzer and research family skills.

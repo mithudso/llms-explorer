@@ -131,3 +131,58 @@ def test_backend_driver_error_is_never_echoed():
 def test_public_error_preserves_transaction_retry_message():
     reason = "Concurrent research transaction conflict; retry with the same request ID"
     assert public_error(RetryableTransactionConflict(reason)) == reason
+
+
+def test_dedicated_database_ignores_the_shared_connection(monkeypatch):
+    import mongomock
+    import pymongo
+
+    calls = []
+
+    def client(uri, **kwargs):
+        calls.append(uri)
+        return mongomock.MongoClient()
+
+    monkeypatch.setattr(pymongo, "MongoClient", client)
+    monkeypatch.setenv("MONGODB_URI2", "old")
+    monkeypatch.setenv("RESEARCH_LIBRARY_DATABASE", "personal_test")
+    monkeypatch.setenv("RESEARCH_LIBRARY_MONGODB_URI", "dedicated")
+    service = Service(config={}, bridge={})
+    assert service.dispatch("status")["database"] == "personal_test"
+    assert service.runs.runs.database.name == "personal_test"
+    assert calls == ["dedicated"]
+
+
+@pytest.mark.parametrize("name,uri", [(None, "set"), ("research", None), ("research", ""),
+                                       ("", "set"), ("bad.name", "set"), ("admin", "set"),
+                                       ("local", "set"), ("config", "set"), ("r" * 64, "set")])
+def test_incomplete_dedicated_database_never_falls_back(monkeypatch, name, uri):
+    import pymongo
+
+    monkeypatch.setattr(pymongo, "MongoClient", lambda *a, **kw: pytest.fail("opened a connection"))
+    monkeypatch.setenv("MONGODB_URI2", "old")
+    for key, value in [("RESEARCH_LIBRARY_DATABASE", name), ("RESEARCH_LIBRARY_MONGODB_URI", uri)]:
+        if value is None:
+            monkeypatch.delenv(key, raising=False)
+        else:
+            monkeypatch.setenv(key, value)
+    with pytest.raises(ValueError):
+        Service(config={}, bridge={}).dispatch("status")
+
+
+def test_storage_only_provisioning_skips_search_and_model_work(monkeypatch):
+    from test_store_core import Database
+
+    from research_library_service import queries
+    from research_library_service.store import LibraryStore
+
+    monkeypatch.setattr(queries, "provision_search_indexes", lambda *a, **kw: pytest.fail("search"))
+    service = Service(store=LibraryStore(Database()), config={}, bridge={})
+    with pytest.raises(PermissionError):
+        service.dispatch("provision_storage", role="write")
+    assert service.store.database.list_collection_names() == []
+    result = service.dispatch("provision_storage", role="admin")
+    assert "run_leases" in result["runs"]["collections"]
+    assert "research_alias_identity_v1" in service.store.concepts.index_information()
+    assert service.store.leases.count_documents({}) == 0
+    assert service._artifact_search is None

@@ -1,7 +1,7 @@
 # MongoDB research library
 
-This service gives research agents one versioned working library in
-`MONGODB_URI2` → `ESRE-TAM`. Agents can find existing work, inspect evidence,
+This service gives research agents a versioned working library in an
+operator-selected MongoDB database. Agents can find existing work, inspect evidence,
 reserve concepts, edit drafts and family relationships, and submit work to the
 repository's canonical publication process. The service serves records through
 MCP; another system does not need a copied skill tree or direct MongoDB access.
@@ -42,7 +42,7 @@ uv export --directory hub/research-library --frozen --no-dev --no-emit-project \
 uv venv --python 3.13 "$runtime/.venv"
 uv pip sync --python "$runtime/.venv/bin/python" "$runtime/requirements.txt"
 uv pip install --python "$runtime/.venv/bin/python" --no-deps \
-  "$runtime/wheels/research_library_service-0.2.13-py3-none-any.whl"
+  "$runtime/wheels/research_library_service-0.2.18-py3-none-any.whl"
 ```
 
 Create an owner-only server environment file using a local secret manager or
@@ -50,7 +50,8 @@ editor, for example `~/.config/research-library/server.env`. The values below
 are placeholders, not working credentials:
 
 ```dotenv
-MONGODB_URI2=<the owner-authorized MongoDB connection string>
+RESEARCH_LIBRARY_DATABASE=research
+RESEARCH_LIBRARY_MONGODB_URI=<the owner-authorized MongoDB connection string>
 RESEARCH_LIBRARY_CONFIG=/absolute/owner/path/research-library/config.json
 RESEARCH_LIBRARY_READ_TOKEN=<a unique random reader token>
 RESEARCH_LIBRARY_WRITE_TOKEN=<a different unique random writer token>
@@ -60,6 +61,17 @@ RESEARCH_LIBRARY_ALLOWED_HOSTS=127.0.0.1:8767,localhost:8767,research-mcp.llms-e
 ```sh
 chmod 600 "$HOME/.config/research-library/server.env"
 ```
+
+Use a database user with read/write access scoped to the selected database.
+Set the two database variables together. An incomplete pair fails before any
+connection opens. Installations with neither variable keep the original
+`MONGODB_URI2` mapping. A fresh database starts empty. Retain historical
+archives separately and include the active database in your backup plan.
+
+To prepare just the transactional collections, uniqueness constraints and run
+storage, send `{}` to the local administrator command `request provision_storage`.
+This leaves search and automatic embeddings untouched. Use this option when
+indexing is paused. It creates no research runs or leases.
 
 Each configured HTTP token must contain 32–1024 printable ASCII characters
 without spaces. Configure only the
@@ -125,7 +137,8 @@ directly. The maintained repository scripts, canonical hub/tree layout, an
 available Codex executable and its provider authentication are additional local
 publication dependencies. The current gate requests `gpt-6.1-sol` at `medium`
 effort; `gate_timeout_seconds` is owner-configurable and bounded to 30–3600
-seconds. This legacy publisher setup applies only to historical operation. Native research finalization uses MongoDB directly.
+seconds. Only an explicit `research_finalize_trusted` submission starts the
+publisher. Ordinary `research_finalize` saves directly to MongoDB.
 
 ## Provision, inspect and import
 
@@ -468,8 +481,11 @@ row in MongoDB, using the caller's owned concept revision and lease. Its
 completion receipt is `recorded` and records separate claim validation as
 `pending`. Saving does not invoke the historical publisher or build evidence
 packs. The researcher releases the lease and continues with ready work.
-Historical trusted receipts and job archives stay available through
-`research_publication_status`.
+An owner who enables `publication_enabled` also offers writers the separate
+`research_finalize_trusted` operation. This may spend provider credits and
+hands the lease to the publisher. Supply a unique request ID, reuse it on
+retry and read the job via `research_publication_status`. Check its resulting
+concept revision and proof before submitting a compilation.
 
 A separate claim-validation agent can audit each saved claim and consult public
 primary sources. It records findings against exact revisions in an independent

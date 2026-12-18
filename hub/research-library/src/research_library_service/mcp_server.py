@@ -47,31 +47,34 @@ def _remote_owner(arguments: dict) -> dict:
 def create_server(service=None, default_role: str = "read"):
     if default_role not in {"read", "write"}:
         raise ValueError("MCP role must be read or write")
+    # Load operator settings for discovery. Database access remains lazy.
+    if service is None:
+        service = Service()
+    publication = service.config.get("publication_enabled") is True
+    review = (
+        "Use research_finalize_trusted only for expressly authorized independent publication. "
+        "Follow the job with research_publication_status and verify current proof before "
+        "research_compile. " if publication else ""
+    )
     server = MCPServer("mongodb-research-library", instructions=(
         "Search the library broadly and narrowly before new research. Read exact concepts, "
         "frontiers, sources and peer seeds; preserve their qualification and provenance. "
         "Mutations require a write capability, current revisions and owned research leases. "
         "Keep lease tokens private. Use the same owner label on acquire, renew, release and "
-        "finalize; remote owners are namespaced mcp:. Finalization saves sourced research "
+        "finalize. Remote owners are namespaced mcp:. research_finalize saves sourced research "
         "directly and completes its queue row. Claim validation is a separate later task. "
+        f"{review}"
         "Caller-authored verdicts do not change claim qualification. "
         "Use research_run_* for durable MongoDB checkpoints, coverage and continuation; "
         "use research_artifact_* for immutable working files and compiled outputs. "
         "A run lease coordinates a run and does not replace per-concept research leases. "
         "No tool accepts shell commands, local file paths or raw MongoDB pipelines."
     ))
-    state = service
-
-    def backend():
-        nonlocal state
-        if state is None:
-            state = Service()
-        return state
 
     def invoke(operation: str, arguments: dict) -> dict:
         principal = AUTH.get() or Principal(default_role, "stdio-" + default_role)
-        return backend().dispatch(operation, _remote_owner(arguments),
-                                  role=principal.role, actor=principal.actor)
+        return service.dispatch(operation, _remote_owner(arguments),
+                                role=principal.role, actor=principal.actor)
 
     def tool(*, read_only=True, destructive=False):
         def register(function):
@@ -285,6 +288,19 @@ def create_server(service=None, default_role: str = "read"):
         return invoke("publish", {"concept_id": concept_id, "expected_revision": expected_revision,
                                   "lease_token": lease_token, "owner": owner,
                                   "request_id": request_id})
+
+    if publication:
+        @tool(read_only=False)
+        def research_finalize_trusted(concept_id: str, expected_revision: int, lease_token: str,
+                                      owner: str, request_id: str) -> dict[str, Any]:
+            """Submit an owned revision for authorized independent review, which can incur cost.
+
+            Reuse the request ID on retry. Check research_publication_status with the returned
+            _id. A queued job does not confer verification. Use research_finalize for a plain save.
+            """
+            return invoke("publish_trusted", {"concept_id": concept_id,
+                "expected_revision": expected_revision, "lease_token": lease_token,
+                "owner": owner, "request_id": request_id})
 
     @tool()
     def research_publication_status(job_id: str) -> dict[str, Any]:

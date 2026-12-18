@@ -266,9 +266,15 @@ with claim validation `pending`. The researcher releases the lease after
 readback. No provider call, regenerated evidence, canonical artifact promotion,
 or queue wait occurs in this operation.
 
-`research_publication_status` reads historical publication jobs. Explicit
-compilation of previously verified packs continues to use their historical
-proof. Native concept search includes saved research independent of packs.
+When the owner enables publication, `research_finalize_trusted` submits an
+owned concept for independent review. Use it only with authorization for the
+provider cost and publication. Supply the exact current revision, lease token,
+owner and a distinct request ID of 1–128 characters. Retry a lost response
+with the identical arguments. The publisher takes over the concept lease.
+Pass the returned `_id` as `job_id` to `research_publication_status`. Wait for
+completion and read the resulting concept to verify its revision and current
+proof. `research_compile` needs its own run lease. A queued job or a plain
+save cannot establish support for a claim.
 
 The independent claim-validation agent may check exact saved claim revisions
 against public web and stored sources later. It records findings in its own
@@ -285,7 +291,9 @@ Mongo run without changing the research queue or the saved concepts.
 | `research_claim_mutate`, `research_source_put`, `research_source_delete`, `research_source_link` | Version claims, sources and their evidence bindings |
 | `research_relation_mutate` | Maintain reciprocal parent/child, related/adjacent and prerequisite/dependent links |
 | `research_lease_acquire`, `research_lease_renew`, `research_lease_release`, `research_queue_put` | Coordinate owned work without implicit execution |
-| `research_finalize` | Submit a draft to the trusted canonical publication job |
+| `research_finalize` | Record sourced work with independent claim validation pending |
+| `research_finalize_trusted` | Submit a leased revision to the trusted publisher when enabled |
+| `research_run_lease`, `research_compile` | Coordinate a run and compile current verified research |
 
 Remote tools accept fixed validated operations, not raw MongoDB aggregations,
 operators, caller-selected collection names, file paths or shell commands.
@@ -307,7 +315,8 @@ to distinguish an installed client from a working search/publication path.
 
 The SK plugin provides DR, CFE, rabbithole and full-suite methods, with saved
 queue continuation and frontier expansion. See [SK Research](../../docs/sk-research.md).
-The research endpoint now advertises 42 tools: 20 reads, 20 research writes, and two writer-management tools. The
+The base inventory includes 20 reads, 20 research writes and two writer-management
+tools. Enabling trusted publication adds one writer tool. The
 [tool inventory](distribution/TOOLS.md) documents every signature.
 
 `research_run_create` records the commissioned prompt, mode, scope and options.

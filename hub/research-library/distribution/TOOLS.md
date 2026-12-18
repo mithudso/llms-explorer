@@ -25,7 +25,7 @@ Search first, choose the most specific useful skill, and load it with the return
 continue all pages. Search results and a release hash do not themselves load the
 guide. These read tools neither install local skills nor change the research corpus.
 
-## Research service: 42 tools
+## Research service with up to 43 tools
 
 The 20 tools below are the read allowlist. Reader tokens can use them. Tool
 discovery also lists writer operations, but a reader token cannot execute them.
@@ -53,7 +53,8 @@ discovery also lists writer operations, but a reader token cannot execute them.
 | `research_artifact_list` | `run_id`, `kind=""`, `after=""`, `limit=100` |
 | `research_artifact_search` | `query`, `mode="hybrid"`, `run_id=""`, `top=10` |
 
-These 20 writer tools require a writer token and the user's authorized scope.
+These 21 writer tools require a writer token and the user's authorized scope.
+The server lists `research_finalize_trusted` only when the owner enables publication.
 Transport defaults do not waive leases, current revisions, or operation rules.
 
 | Writer tool | Required arguments; optional defaults |
@@ -71,6 +72,7 @@ Transport defaults do not waive leases, current revisions, or operation rules.
 | `research_lease_release` | `concept_ids`, `tokens`, `owner`; `request_id=""` |
 | `research_queue_put` | `concept_id`; `action="enqueue"`, `metadata=null`, `expected_revision=null`, `lease_token=""`, `request_id=""` |
 | `research_finalize` | `concept_id`, `expected_revision`, `lease_token`, `owner`; `request_id=""` |
+| `research_finalize_trusted` | `concept_id`, `expected_revision`, `lease_token`, `owner`, `request_id` |
 | `research_run_create` | `mode`, `subject`, `prompt`, `owner`; `options=null`, `scope=null`, `request_id=""` |
 | `research_run_checkpoint` | `run_id`, `patch`, `expected_revision`, `lease_token`, `owner`; `request_id=""` |
 | `research_run_item_put` | `run_id`, `key`, `kind`, `data`, `expected_revision`, `lease_token`, `owner`; `request_id=""` |
@@ -120,7 +122,11 @@ See the SK kit for complete persisted mode protocols.
    For ready work, call `research_finalize` with the current owned lease.
    Read back the saved concept and existing queue row, then release the lease.
    The result is recorded research. Independent validation runs separately.
-   Use `research_publication_status` to inspect historical jobs.
+7. For an explicitly authorized independent review, submit the current owned
+   revision with `research_finalize_trusted`. This hands the lease to the
+   publisher and can incur costs. Retry with the same request ID and arguments.
+   Pass the returned `_id` as `job_id` to `research_publication_status` and
+   verify the resulting revision and proof before compilation.
 
 Query text is 1–2000 characters. Search `top` is 1–20, list `limit` is 1–200,
 related `depth` is 0–8, peer `limit` is 1–8, explicit concept lists are at most
