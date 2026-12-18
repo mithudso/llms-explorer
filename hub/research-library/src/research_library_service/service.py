@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .environment import load_environment
+from .models import text
 
 MAX_REQUEST_BYTES = 8 * 1024 * 1024
 READ_STORE = {
@@ -27,7 +28,7 @@ ADMIN_STORE = {"provision", "complete", "queue_recover", "purge_concepts", "find
                "purge_rows", "redact_rows", "place_parents"}
 READ_RUNS = {"run_get", "run_list", "run_ledger", "artifact_get", "artifact_list"}
 WRITE_RUNS = {"run_create", "run_checkpoint", "run_item_put", "run_lease", "artifact_put"}
-WRITE_OUTPUTS = {"compile", "artifact_index"}
+WRITE_OUTPUTS = {"compile", "artifact_index", "publish_trusted"}
 WRITER_ADMIN = {"writer_grant", "writer_revoke"}
 ROLE_LEVELS = {"read": 0, "write": 1, "admin": 2}
 
@@ -225,7 +226,7 @@ class Service:
             required = 0
         elif operation in WRITE_STORE | WRITE_RUNS | WRITE_OUTPUTS | {"publish"}:
             required = 1
-        elif operation in ADMIN_STORE | {"import", "coordinate", "run_provision"}:
+        elif operation in ADMIN_STORE | {"import", "coordinate", "run_provision", "provision_storage"}:
             required = 2
         else:
             raise ValueError("Unsupported research operation")
@@ -237,6 +238,10 @@ class Service:
                 "complete", "publish", "coordinate", "queue_recover", "purge_concepts",
                 "find_terms", "purge_rows", "redact_rows", "place_parents"}:
             arguments["actor"] = actor or f"local-{role}"
+        if operation == "provision_storage":
+            if arguments:
+                raise ValueError("Storage provisioning accepts no remote configuration")
+            return {**self.store.provision_storage(), "runs": self.runs.provision()}
         if operation == "run_provision":
             if arguments:
                 raise ValueError("Run provisioning accepts no remote configuration")
@@ -262,6 +267,14 @@ class Service:
             return function(self.store, **arguments)
         if operation == "publish":
             return self.store.finish_research(**arguments)
+        if operation == "publish_trusted":
+            if self.config.get("publication_enabled") is not True:
+                raise PermissionError("Trusted publication is not enabled by the owner")
+            text(arguments.get("request_id"), "request ID", 128)
+            function = self.bridge.get("publish")
+            if function is None:
+                raise ValueError("Trusted publication bridge unavailable")
+            return function(self.store, **arguments)
         if operation == "publication_status":
             function = self.bridge.get("publication_status")
             if function is None:

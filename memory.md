@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.215 — 2026-12-18 research MCP publication and database selection
+
+Delta from v0.22.214 for prompt v170. Research service 0.2.18 separates explicit trusted publication from ordinary saves. The hub log records the deployment contract, verification and remaining operator checks.
+
 ## v0.22.214 — 2026-12-15 research skill optimizer sweep
 
 The research portion covers the SK 1.0.12 router and client commands, coworker kit 1.0.6, and local research skills. Match the public MCP cursor fields and run lease parameters. Verify a saved revision and any existing queue row, keep claim validation independent and require explicit scope for exports. Dry runs stop before scouts, leases and writes. Failed or held work and unanswered competency questions prevent saturation. Preserve dissent and budget verdicts before reporting partial coverage.

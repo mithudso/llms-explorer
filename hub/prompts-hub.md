@@ -62,3 +62,9 @@ The user restored Wrangler login and supplied a fine-grained GitHub key for priv
 
 - User request:
   - Unblock the full-suite step. My user should have admin privileges.
+
+## Prompt v12 - 2026-12-18T06:38:00Z
+
+- User request
+  - Fix  The connected research library exposes seven document and wiki tools but lacks the canonical research leases, trusted finalization and compilation tools.
+- Delta from v11 to v12 covers the research service connection and publication contract.

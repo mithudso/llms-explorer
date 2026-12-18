@@ -84,13 +84,23 @@ class LibraryStore:
             raise ValueError("Invalid operator collection prefix")
         if database is None:
             from pymongo import MongoClient
-            connection = uri or os.environ.get("MONGODB_URI2")
-            if not connection:
-                raise ValueError("MONGODB_URI2 is required")
+            # Never combine one deployment's credential with another one's database.
+            name = os.environ.get("RESEARCH_LIBRARY_DATABASE")
+            connection = os.environ.get("RESEARCH_LIBRARY_MONGODB_URI")
+            if name is not None or connection is not None:
+                if (uri is not None or not connection or not connection.strip()
+                        or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,62}", name or "")
+                        or name.lower() in {"admin", "config", "local"}):
+                    raise ValueError("Set a dedicated research database and its own connection together")
+            else:
+                name = "ESRE-TAM"
+                connection = uri or os.environ.get("MONGODB_URI2")
+                if not connection:
+                    raise ValueError("MONGODB_URI2 is required")
             client = MongoClient(connection, appname="research-library", serverSelectionTimeoutMS=8000,
                                  connectTimeoutMS=8000, socketTimeoutMS=30000, timeoutMS=30000,
                                  retryReads=False, retryWrites=False)
-            database = client["ESRE-TAM"]
+            database = client[name]
         self.database, self.prefix = database, prefix
         for name in ("concepts", "versions", "sources", "snapshots", "snapshot_chunks", "leases",
                      "queue", "receipts", "meta", "claim_versions", "source_versions"):
@@ -309,7 +319,8 @@ class LibraryStore:
             {"concept_id": doc["_id"], "revision": doc["revision"]}],
             "verification_invalidated": invalidated}
 
-    def provision(self, wait_seconds=0):
+    def provision_storage(self):
+        """Create transactional collections and integrity indexes without starting search."""
         for name in ("concepts", "versions", "sources", "snapshots", "snapshot_chunks", "leases",
                      "queue", "receipts", "meta", "claim_versions", "source_versions"):
             collection = getattr(self, name)
@@ -331,14 +342,17 @@ class LibraryStore:
         self.claim_versions.create_index([("managed_by", 1), ("concept_id", 1), ("lineage_id", 1)])
         self.leases.create_index([("managed_by", 1), ("status", 1), ("expires_at", 1)])
         self.queue.create_index([("managed_by", 1), ("status", 1), ("_id", 1)])
+        return {"database": self.database.name, "prefix": self.prefix, "managed_by": MANAGED_BY}
+
+    def provision(self, wait_seconds=0):
+        storage = self.provision_storage()
         search = {"configured": False}
         try:
             from .queries import provision_search_indexes
             search = provision_search_indexes(self, wait_seconds=wait_seconds)
         except ImportError:
             pass
-        return {"database": self.database.name, "prefix": self.prefix,
-                "managed_by": MANAGED_BY, "search": search}
+        return {**storage, "search": search}
 
     def status(self):
         graph = self.meta.find_one(self._owned({"_id": "graph"}), {"revision": 1})

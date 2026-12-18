@@ -109,3 +109,9 @@ Delta from v0.2.1. The archive transaction now reserves the shared run catalog i
 On a local MongoDB replica set, a competing catalog update during the precondition caused v0.2.1 to exhaust eight retries. Version 0.2.2 committed the manifest on its first attempt and both catalog increments committed. The package suite passed 558 tests with one skip, the coordination suite passed 57, and Ruff passed.
 
 Live acceptance requires the running package revision, the saved study's trusted concept and family manifest, and a current compiler receipt. The organization role and service authentication are checked separately during that acceptance.
+
+## 2026-12-18 — Research service 0.2.18
+
+Delta from 0.2.17. Operators can select an isolated database and provision the transactional collections without starting search or embeddings. Incomplete database settings fail before a connection opens. Clients need the research MCP service for concept and run leases, publisher status and compilation.
+
+The owner can enable research_finalize_trusted to hand an exact, leased revision to the existing publisher. Ordinary saves keep claim validation pending. An independent review can incur provider costs. Verify completion and revision-bound proof before compiling. The protocol tests exercise denied readers, stale submissions, lease transfer, retry and status. The package suite with the maintained renderer passed 665 tests and the coordination suite passed 57. Operators still need to verify their selected connection and real publication receipts when they authorize a job.

@@ -3,10 +3,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from starlette.testclient import TestClient
+from test_protocol import READ, WRITE, rpc
 from test_store_core import Database, evidence_fixture
 
 from research_library_service import canonical_bridge as module
 from research_library_service.canonical_bridge import CanonicalBridge, clean_provider_environment
+from research_library_service.mcp_server import create_server, http_app
 from research_library_service.models import Conflict, LeaseConflict, digest
 from research_library_service.publication import (
     archive_sources,
@@ -14,6 +17,7 @@ from research_library_service.publication import (
     projection_ancestry,
     run_job,
 )
+from research_library_service.service import Service
 from research_library_service.store import LibraryStore
 
 REPO = Path(__file__).resolve().parents[3]
@@ -218,6 +222,33 @@ def test_publication_handoff_fences_original_editor_and_replays_same_job(
                             "mcp:agent-a", request_id="request-a")
     assert replay["_id"] == job["_id"] and len(calls) == 1
     assert "tokens" not in json.dumps(job)
+
+
+def test_trusted_mcp_handoff_rejects_stale_input_and_replays_one_job(bridge, monkeypatch):
+    concept, token = draft(bridge)
+    before = bridge.store.concept_get(concept["_id"])
+    assert before.get("qualification") != "verified"
+    service = Service(store=bridge.store, config=bridge.config, bridge={
+        "publish": bridge.publish, "publication_status": bridge.publication_status})
+    starts = []
+    monkeypatch.setattr(module.subprocess, "Popen", lambda args, **kw:
+                        starts.append(args) or SimpleNamespace(pid=99999999))
+    arguments = {"concept_id": concept["_id"], "expected_revision": concept["revision"],
+                 "lease_token": token, "owner": "agent-a", "request_id": "publish-once"}
+    with TestClient(http_app(create_server(service), READ, WRITE, allowed_hosts=["testserver"])) as client:
+        def submit(**changes):
+            return rpc(client, WRITE, "tools/call", {"name": "research_finalize_trusted",
+                "arguments": {**arguments, **changes}}).json()["result"]
+
+        assert submit(expected_revision=concept["revision"] - 1)["isError"]
+        assert starts == []
+        job = submit()["structuredContent"]
+        assert job["status"] == "queued" and token not in json.dumps(job)
+        assert submit()["structuredContent"]["_id"] == job["_id"] and len(starts) == 1
+        status = rpc(client, READ, "tools/call", {"name": "research_publication_status",
+            "arguments": {"job_id": job["_id"]}}).json()["result"]["structuredContent"]
+        assert status["input_revision"] == concept["revision"] and status["status"] == "queued"
+        assert bridge.store.concept_get(concept["_id"]) == before
 
 
 def test_failed_publication_is_incomplete_and_releases_only_its_lease(bridge, monkeypatch):

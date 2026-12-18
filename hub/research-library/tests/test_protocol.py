@@ -260,3 +260,41 @@ def test_server_refuses_public_bind_and_does_not_reuse_old_skill_token():
     result = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=10)
     assert result.returncode == 2
     assert "capability tokens" in result.stderr and environment["SKILL_MCP_TOKEN"] not in result.stderr
+
+
+def test_trusted_finalization_is_separate_opt_in_and_writer_only():
+    calls = []
+
+    def publish(store, **kwargs):
+        calls.append(kwargs)
+        return {"_id": "pub:fixture", "status": "queued"}
+
+    tool = "research_finalize_trusted"
+    args = {"concept_id": "c:example", "expected_revision": 3, "owner": "agent",
+            "lease_token": "fixture-token", "request_id": "trial-a"}
+    disabled = Service(config={}, bridge={"publish": publish})
+    with TestClient(http_app(create_server(disabled), READ, WRITE, allowed_hosts=["testserver"])) as client:
+        assert tool not in {t["name"] for t in rpc(client, WRITE, "tools/list").json()["result"]["tools"]}
+    with pytest.raises(PermissionError):
+        disabled.dispatch("publish_trusted", args, role="write")
+    assert disabled._store is None
+    service = Service(store=Store(), config={"publication_enabled": True}, bridge={"publish": publish})
+    with TestClient(http_app(create_server(service), READ, WRITE, allowed_hosts=["testserver"])) as client:
+        tools = {t["name"]: t for t in rpc(client, WRITE, "tools/list").json()["result"]["tools"]}
+        assert {"research_finalize", tool, "research_publication_status", "research_compile",
+                "research_lease_acquire", "research_lease_renew", "research_lease_release",
+                "research_run_lease"} <= tools.keys()
+        assert set(tools[tool]["inputSchema"]["required"]) == set(args)
+        assert tools[tool]["annotations"]["readOnlyHint"] is False
+
+        def submit(token, **changes):
+            return rpc(client, token, "tools/call", {
+                "name": tool, "arguments": {**args, **changes}}).json()["result"]
+
+        assert submit(READ)["isError"]
+        assert submit(WRITE, request_id=" ")["isError"]
+        assert submit(WRITE, request_id="x" * 129)["isError"]
+        assert calls == []
+        result = submit(WRITE)
+        assert result["structuredContent"] == {"_id": "pub:fixture", "status": "queued"}
+        assert calls == [{**args, "actor": "mcp-writer", "owner": "mcp:agent"}]
