@@ -713,6 +713,9 @@ class ResearchRunStore:
         manifest = self.artifacts.find_one(self._owned({"_id": aid}), session=session)
         if manifest is None:
             raise KeyError("No such managed research artifact")
+        return self._validate_artifact_manifest(aid, manifest)
+
+    def _validate_artifact_manifest(self, aid, manifest):
         if (manifest.get("encoding") != "utf-8" or type(manifest.get("byte_count")) is not int
                 or not 0 <= manifest["byte_count"] <= MAX_ARTIFACT_BYTES
                 or not isinstance(manifest.get("chunks"), list)
@@ -740,7 +743,29 @@ class ResearchRunStore:
     def _artifact_text(self, artifact_id, session=None):
         """Read and verify the whole immutable body for trusted in-process consumers."""
         manifest = self._artifact_manifest(artifact_id, session=session)
-        identities = set(manifest["chunks"])
+        return next(self._read_bodies([manifest], session))
+
+    def _artifact_texts(self, artifact_ids, session=None):
+        """Use the same identity and body checks for bounded batches of compiler inputs."""
+        for start in range(0, len(artifact_ids), 128):
+            ids = [_identity(aid, "art:") for aid in artifact_ids[start:start + 128]]
+            manifests = {m["_id"]: m for m in self.artifacts.find(
+                self._owned({"_id": {"$in": ids}}), session=session)}
+            batch, size = [], 0
+            for aid in ids:
+                if aid not in manifests:
+                    raise KeyError("No such managed research artifact")
+                item = self._validate_artifact_manifest(aid, manifests[aid])
+                if batch and size + item["byte_count"] > MAX_ARTIFACT_BYTES:
+                    yield from self._read_bodies(batch, session)
+                    batch, size = [], 0
+                size += item["byte_count"]
+                batch.append(item)
+            if batch:
+                yield from self._read_bodies(batch, session)
+
+    def _read_bodies(self, manifests, session):
+        identities = {cid for manifest in manifests for cid in manifest["chunks"]}
         found = {}
         stored_chunks = (self.artifact_chunks.find({"_id": {"$in": list(identities)}}, session=session)
                          if identities else ())
@@ -751,6 +776,11 @@ class ResearchRunStore:
             if chunk.get("managed_by") != MANAGED_BY:
                 raise Conflict("Stored artifact chunk is missing or invalid")
             found[cid] = chunk
+        for manifest in manifests:
+            yield self._decode_body(manifest, found)
+
+    @staticmethod
+    def _decode_body(manifest, found):
         blocks = []
         for cid in manifest["chunks"]:
             _identity(cid, "chunk:")

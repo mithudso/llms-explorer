@@ -1,5 +1,11 @@
 # Prompts Log
 
+## Prompt v171 — 2026-12-21 shared research compiler
+
+> Yes update the shared research compiler
+
+Delta from prompt v170 to v171.
+
 ## Prompt v170 — 2026-12-18 research MCP publication and database selection
 
 > Fix  The connected research library exposes seven document and wiki tools but lacks the canonical research leases, trusted finalization and compilation tools.

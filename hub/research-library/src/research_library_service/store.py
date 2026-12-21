@@ -556,14 +556,20 @@ class LibraryStore:
             if row is None:
                 raise ValueError("Source snapshot is incomplete")
             parts.append(bytes(row["data"]))
-        raw = b"".join(parts)
-        if len(raw) != snapshot["bytes"] or digest(raw) != checksum:
-            raise ValueError("Source snapshot integrity check failed")
-        result = raw.decode("utf-8"), snapshot
+        result = self._decode_snapshot(snapshot, checksum, parts), snapshot
         self._evidence_cache_put(key, result, session)
         return result
 
-    def _claim(self, slug, supplied, session, lineage):
+    @staticmethod
+    def _decode_snapshot(snapshot, checksum, parts):
+        """Check the entire byte stream before interpreting Unicode offsets."""
+        raw = b"".join(parts)
+        if len(raw) != snapshot["bytes"] or digest(raw) != checksum:
+            raise ValueError("Source snapshot integrity check failed")
+        return raw.decode("utf-8")
+
+    def _claim(self, slug, supplied, session, lineage, *, reader=None):
+        reader = self if reader is None else reader
         if not isinstance(supplied, dict) or set(supplied) - {"text", "sources", "confidence", "verified_as_of",
                 "volatile", "temporal", "evidence", "conflict", "lineage_id"}:
             raise ValueError("Unsupported claim fields or caller-authored verification")
@@ -588,10 +594,10 @@ class LibraryStore:
                 raise ValueError("Evidence requires exact source identity and Unicode spans")
             if span["url"] not in claim["sources"]:
                 raise ValueError("Evidence URL is not among the claim sources")
-            source = self._source(span["source_id"], session, deleted=True)
+            source = reader._source(span["source_id"], session, deleted=True)
             if normalize_url(source["url"]) != normalize_url(span["url"]):
                 raise ValueError("Evidence belongs to a different source URL")
-            body, _ = self._snapshot_text(span["source_id"], span["snapshot_sha256"], session)
+            body, _ = reader._snapshot_text(span["source_id"], span["snapshot_sha256"], session)
             a, b, quote = span["start"], span["end"], span["quote"]
             if (type(a) is not int or type(b) is not int or not 0 <= a < b <= len(body)
                     or not isinstance(quote, str) or body[a:b] != quote

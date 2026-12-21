@@ -10,6 +10,8 @@ import json
 import re
 import secrets
 
+from .assembly import _reference, check_heads, check_outputs, manifest_scope, read_inputs
+from .compilation_evidence import verified_documents
 from .models import (
     MANAGED_BY,
     Conflict,
@@ -34,12 +36,6 @@ RELATIONS = ("children_ids", "related_ids", "adjacent_ids", "prerequisite_ids", 
 
 def _json(value):
     return canonical(value).decode("utf-8") + "\n"
-
-
-def _reference(artifact):
-    return {"artifact_id": artifact["_id"], "name": artifact["name"],
-            "body_utf8_sha256": artifact["body_utf8_sha256"],
-            "byte_count": artifact["byte_count"]}
 
 
 def _maintained_renderer(*, title, documents, generated):
@@ -89,7 +85,10 @@ class ResearchCompiler:
         return artifact, body
 
     def _verified(self, cid, session=None):
-        doc = self.store._get(cid, session, deleted=True)
+        return self._verify_document(self.store._get(cid, session, deleted=True), session)
+
+    def _verify_document(self, doc, session, evidence=None):
+        evidence = self.store if evidence is None else evidence
         completion = doc.get("completion", {})
         if (doc.get("deleted") or doc.get("state") != "complete"
                 or doc.get("qualification") != "verified"
@@ -109,7 +108,7 @@ class ResearchCompiler:
                     or claim.get("evidence_integrity") in {"unverified", "invalid", "missing"}):
                 raise ValueError("Concept has unsupported claims or unverified evidence")
             supplied = {key: val for key, val in claim.items() if key in CLAIM_FIELDS}
-            rebuilt = self.store._claim(doc["slug"], supplied, session, claim["lineage_id"])
+            rebuilt = evidence._claim(doc["slug"], supplied, session, claim["lineage_id"])
             if (rebuilt["claim_id"] != claim.get("claim_id")
                     or rebuilt["identity"] != claim.get("identity")):
                 raise ValueError("Claim identity changed from its immutable verified version")
@@ -117,15 +116,16 @@ class ResearchCompiler:
             # snapshot hash. Conflict-position evidence is independently pinned too.
             for position in (claim.get("conflict") or {}).get("positions", []):
                 for span in position.get("evidence", []):
-                    self._span(span, session)
+                    self._span(span, session, evidence)
         return doc
 
-    def _span(self, span, session=None):
-        source = self.store._source(span["source_id"], session, deleted=True)
+    def _span(self, span, session=None, evidence=None):
+        evidence = self.store if evidence is None else evidence
+        source = evidence._source(span["source_id"], session, deleted=True)
         if (source_id(span["url"]) != span["source_id"]
                 or normalize_url(source["url"]) != normalize_url(span["url"])):
             raise ValueError("Evidence belongs to a different source identity")
-        body, _ = self.store._snapshot_text(span["source_id"], span["snapshot_sha256"], session)
+        body, _ = evidence._snapshot_text(span["source_id"], span["snapshot_sha256"], session)
         start, end = span["start"], span["end"]
         if (type(start) is not int or type(end) is not int or not 0 <= start < end <= len(body)
                 or body[start:end] != span["quote"] or span.get("extraction_status") != "complete"):
@@ -148,7 +148,9 @@ class ResearchCompiler:
                  "qualification": "unverified-orchestration"} for row in rows]
 
     def _read_manifest(self, artifact_id, session=None):
-        artifact, body = self.runs._artifact_text(artifact_id, session)
+        return self._decode_manifest(*self.runs._artifact_text(artifact_id, session), session)
+
+    def _decode_manifest(self, artifact, body, session=None):
         provenance = artifact.get("trusted_provenance")
         if (not isinstance(provenance, dict) or provenance.get("compiler") != COMPILER
                 or artifact.get("qualification", {}).get("status") != "trusted-archive"):
@@ -302,29 +304,40 @@ class ResearchCompiler:
             if self._pin(current) != pin:
                 raise Conflict("Compiled concept revision changed; start a new compilation request")
 
-    def _check_result_heads(self, run_id, result):
+    def _check_result_heads(self, run_id, result, reused=None, session=None):
         references = [row for row in result["artifacts"]
                       if row["name"].startswith("concept--")
                       and row["name"].endswith("--manifest.json")]
         if result.get("family_manifest"):
             ref = result["family_manifest"]
-            head = self._head(run_id, FAMILY_HEAD)
+            head = self._head(run_id, FAMILY_HEAD, session)
             if not head or head[0]["_id"] != ref["artifact_id"]:
                 raise Conflict("Compiled family manifest is no longer the current trusted head")
-            _, family = self._read_manifest(ref["artifact_id"])
-            references.extend(row["manifest"] for row in family["members"]
-                              if row.get("disposition") == "included")
+            _, family = self._read_manifest(ref["artifact_id"], session)
+            if reused is not None:
+                if (family["members"] != [reused[cid] for cid in sorted(reused)]
+                        or family["source_pins"] != result["pins"]):
+                    raise Conflict("Linked family membership has changed")
+                check_outputs(self.runs, run_id, result["artifacts"],
+                              result["input_sha256"], session)
+            else:
+                references.extend(row["manifest"] for row in family["members"]
+                                  if row.get("disposition") == "included")
         for ref in references:
-            head = self._head(run_id, ref["name"])
+            head = self._head(run_id, ref["name"], session)
             if not head or head[0]["_id"] != ref["artifact_id"]:
                 raise Conflict("Compiled concept manifest is no longer the current trusted head")
-        if digest(self._coverage(run_id)) != result["coverage_sha256"]:
+        if digest(self._coverage(run_id, session)) != result["coverage_sha256"]:
             raise Conflict("Compiled coverage ledger is no longer current")
 
     def compile(self, run_id, concept_ids, expected_revision, lease_token, owner, rollup=True,
-                request_id="", actor="agent"):
+                request_id="", actor="agent", manifest_ids=None):
         rid = _identity(run_id, "run:")
-        if not isinstance(concept_ids, list) or not 1 <= len(concept_ids) <= 100:
+        if manifest_ids is not None:
+            manifest_ids = manifest_scope(manifest_ids)
+            if concept_ids != [] or rollup is not True:
+                raise ValueError("Assembly requires empty concept_ids and rollup=true")
+        elif not isinstance(concept_ids, list) or not 1 <= len(concept_ids) <= 100:
             raise ValueError("Compile batches require 1..100 concept identities")
         ids = sorted({concept_id(cid) for cid in concept_ids})
         revision(expected_revision)
@@ -334,6 +347,8 @@ class ResearchCompiler:
         request_id = text(request_id, "request ID", 128) if request_id else secrets.token_hex(16)
         payload = self.runs._fenced_payload(lease_token, run_id=rid, concept_ids=ids,
             expected_revision=expected_revision, owner=owner, rollup=rollup)
+        if manifest_ids:
+            payload["manifest_ids"] = manifest_ids
         operation = digest([actor, request_id])
         start_id, result_id = "compile-start:" + operation, "compile-result:" + operation
         previous_result = self._receipt(actor, result_id)
@@ -343,16 +358,30 @@ class ResearchCompiler:
             result = self.store._public(previous_result["result"])
             result["request_id"] = request_id
             try:
-                self._check_pins(result["pins"])
-                self._check_result_heads(rid, result)
+                if manifest_ids:
+                    def recheck(session):
+                        reused, _, _ = read_inputs(self, manifest_ids, session)
+                        self._check_result_heads(rid, result, reused, session)
+                    self.store._tx(recheck)
+                else:
+                    self._check_pins(result["pins"])
+                    self._check_result_heads(rid, result)
             except (KeyError, ValueError):
                 result.update(current=False, status="stale")
             return result
 
         def start(session):
             run = self.runs._edit(rid, expected_revision, lease_token, owner, session)
-            prior, members = self._previous(rid, session)
-            members = self._concept_heads(rid, members, session)
+            if manifest_ids:
+                if self.runs.artifact_heads.find_one({"run_id": rid, "name": {
+                        "$regex": "^(concept|family)--"}}, session=session):
+                    raise Conflict("Assembly requires a dedicated run without compiled heads")
+                prior, members = None, []
+            else:
+                prior, members = self._previous(rid, session)
+                if any("source_run_id" in row for row in members):
+                    raise Conflict("Compile changes separately from an assembled family")
+                members = self._concept_heads(rid, members, session)
             pins, excluded = [], []
             for cid in ids:
                 try:
@@ -371,8 +400,18 @@ class ResearchCompiler:
         exclusions = copy.deepcopy(plan["excluded"])
         docs, members = {}, {row["concept_id"]: copy.deepcopy(row) for row in plan["members"]}
 
-        def current_guard(session):
-            self._check_pins(all_pins, session)
+        def current_guard(session, *, final=False):
+            if manifest_ids and final:
+                # Include immutable chunk checks in the terminal transaction too.
+                fresh, _, _ = read_inputs(self, manifest_ids, session)
+                if fresh != members:
+                    raise Conflict("Linked family membership has changed")
+                check_outputs(self.runs, rid, archived, digest(payload), session)
+            elif manifest_ids:
+                check_heads(self.runs, source_heads, session)
+                verified_documents(self, all_pins, session)
+            else:
+                self._check_pins(all_pins, session)
             if digest(self._coverage(rid, session)) != plan["coverage_sha256"]:
                 raise Conflict("Coverage ledger changed during compilation")
 
@@ -386,7 +425,8 @@ class ResearchCompiler:
                 if saved["run"]["revision"] != cursor + 1:
                     raise Conflict("Compilation recovery has a non-contiguous run revision")
                 manifest, _ = self.runs._artifact_text(saved["artifact"]["_id"])
-                if (manifest["body_utf8_sha256"] != digest(raw)
+                if (manifest.get("redaction") is not None
+                        or manifest["body_utf8_sha256"] != digest(raw)
                         or manifest["trusted_provenance"] != provenance):
                     raise Conflict("Compilation recovery artifact is inconsistent")
             else:
@@ -449,7 +489,10 @@ class ResearchCompiler:
             return refs[0]
 
         try:
-            self._check_pins(requested_pins)
+            if manifest_ids:
+                members, docs, source_heads = read_inputs(self, manifest_ids)
+            else:
+                self._check_pins(requested_pins)
             if digest(self._coverage(rid)) != plan["coverage_sha256"]:
                 raise Conflict("Coverage ledger changed during compilation")
             prior, _ = self._previous(rid)
@@ -506,12 +549,13 @@ class ResearchCompiler:
             # Recheck source pins, coverage, lease and run CAS before issuing a durable
             # phase receipt. Artifacts remain historical, exact revision projections.
             def finish(session):
-                current_guard(session)
+                current_guard(session, final=True)
                 run = self.runs._edit(rid, cursor, lease_token, owner, session)
                 return {"run": run, "status": "partial" if exclusions else "compiled",
                         "current": True, "input_sha256": digest(payload), "pins": all_pins,
                         "coverage_sha256": plan["coverage_sha256"],
                         "compiled_concept_ids": [pin["concept_id"] for pin in requested_pins],
+                        **({"reused_concept_ids": sorted(members)} if manifest_ids else {}),
                         "family_manifest": family_ref, "artifacts": archived,
                         "exclusions": exclusions, "research_verdict": "unchanged",
                         "indexing": {"status": "pending", "artifact_ids": [

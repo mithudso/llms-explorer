@@ -338,6 +338,20 @@ revision-pinned concept packs and cumulative family rollups to MongoDB. A later
 source/claim/family edit makes an old pack historical; replay rechecks its pins.
 Compilation does not confer research support or install a native skill.
 
+To combine completed packs from separate runs, create and lease a dedicated
+destination run. Save the exact source manifest IDs and proof pins before calling
+`research_compile` with `concept_ids=[]`, `rollup=true` and `manifest_ids`
+containing 1–512 distinct current concept manifest IDs. The ordinary concept
+batch limit remains 100. The compiler rejects overlapping topics, changed
+heads, untrusted files and stale evidence. It checks the complete snapshots
+and Unicode quotations again in each write transaction. Source runs stay
+unchanged. The new family manifest records each member’s `source_run_id` and
+original manifest reference. The receipt lists `reused_concept_ids` separately
+from `compiled_concept_ids`. Verify exact membership, a current terminal receipt
+and the two index counts for all combined outputs. For an interrupted call, read
+the current run before replaying the identical request under its original fence.
+Use a fresh destination for a different assembly.
+
 `research_artifact_index` separately indexes up to 16 artifacts and 8 MiB per
 batch through new native Voyage autoEmbed and text indexes. Its coverage receipt
 checks every expected unit in both channels. Native index readiness alone does

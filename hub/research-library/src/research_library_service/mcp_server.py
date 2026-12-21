@@ -401,11 +401,13 @@ def create_server(service=None, default_role: str = "read"):
     @tool(read_only=False)
     def research_compile(run_id: str, concept_ids: list[str], expected_revision: int,
                           lease_token: str, owner: str, rollup: bool = True,
-                          request_id: str = "") -> dict[str, Any]:
-        """Compile verified current claims into Mongo packs and cumulative family rollups."""
+                          request_id: str = "", manifest_ids: list[str] | None = None
+                          ) -> dict[str, Any]:
+        """Compile verified concepts, or roll up trusted manifest_ids with empty concept_ids."""
         return invoke("compile", {"run_id": run_id, "concept_ids": concept_ids,
             "expected_revision": expected_revision, "lease_token": lease_token,
-            "owner": owner, "rollup": rollup, "request_id": request_id})
+            "owner": owner, "rollup": rollup, "request_id": request_id,
+            **({"manifest_ids": manifest_ids} if manifest_ids is not None else {})})
 
     return server
 

@@ -115,3 +115,9 @@ Live acceptance requires the running package revision, the saved study's trusted
 Delta from 0.2.17. Operators can select an isolated database and provision the transactional collections without starting search or embeddings. Incomplete database settings fail before a connection opens. Clients need the research MCP service for concept and run leases, publisher status and compilation.
 
 The owner can enable research_finalize_trusted to hand an exact, leased revision to the existing publisher. Ordinary saves keep claim validation pending. An independent review can incur provider costs. Verify completion and revision-bound proof before compiling. The protocol tests exercise denied readers, stale submissions, lease transfer, retry and status. The package suite with the maintained renderer passed 665 tests and the coordination suite passed 57. Operators still need to verify their selected connection and real publication receipts when they authorize a job.
+
+## 2026-12-21 — Research service 0.2.19
+
+Delta from 0.2.18. A large family could time out while reading each source repeatedly. A dedicated assembly run now takes exact manifest IDs from existing runs. It checks source heads and full evidence in batches under the destination lease, then produces only the combined files. Ordinary compilation retains its existing inputs.
+
+Use the saved request and run revision for recovery. Check for progress before replaying an interruption. The test suite covers multiple source runs, stale proof, replaced outputs, interrupted writes and writer authorization. Verify the installed schema, terminal receipt, member hashes and both index counts in the research library after deployment. Keep private run IDs and research outside this repository.
