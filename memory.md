@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.216 — 2026-12-21 shared research compiler
+
+Delta from v0.22.215 for prompt v171. Service 0.2.19 can assemble a family from current trusted concept manifests in multiple runs. Verify the deployed tool schema, exact membership and both search receipts separately. The hub log describes recovery.
+
 ## v0.22.215 — 2026-12-18 research MCP publication and database selection
 
 Delta from v0.22.214 for prompt v170. Research service 0.2.18 separates explicit trusted publication from ordinary saves. The hub log records the deployment contract, verification and remaining operator checks.

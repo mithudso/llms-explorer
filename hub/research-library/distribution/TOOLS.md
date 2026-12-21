@@ -79,7 +79,11 @@ Transport defaults do not waive leases, current revisions, or operation rules.
 | `research_run_lease` | `run_id`, `action`, `owner`; `token=""`, `ttl_seconds=900`, `expected_revision=null`, `request_id=""` |
 | `research_artifact_put` | `run_id`, `name`, `kind`, `text`, `expected_revision`, `lease_token`, `owner`; `metadata=null`, `request_id=""` |
 | `research_artifact_index` | `run_id`, `artifact_ids`, `expected_revision`, `lease_token`, `owner`; `request_id=""` |
-| `research_compile` | `run_id`, `concept_ids`, `expected_revision`, `lease_token`, `owner`; `rollup=true`, `request_id=""` |
+| `research_compile` | `run_id`, `concept_ids`, `expected_revision`, `lease_token`, `owner`; `rollup=true`, `request_id=""`, `manifest_ids=null` |
+
+To combine packs from separate runs, create and lease a dedicated destination
+run. Call `research_compile` with `concept_ids=[]`, `rollup=true` and 1–512
+distinct current concept manifest IDs in `manifest_ids`. Include each topic once.
 
 Run leases coordinate mode checkpoints; concept leases independently protect research
 edits. Runs, ledgers and client-authored artifacts remain unverified. Trusted

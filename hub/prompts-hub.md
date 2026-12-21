@@ -68,3 +68,9 @@ The user restored Wrangler login and supplied a fine-grained GitHub key for priv
 - User request
   - Fix  The connected research library exposes seven document and wiki tools but lacks the canonical research leases, trusted finalization and compilation tools.
 - Delta from v11 to v12 covers the research service connection and publication contract.
+
+## Prompt v13 — 2026-12-21
+
+> Yes update the shared research compiler
+
+Delta from v12 to v13 covers reuse of verified concept packs across research runs.
