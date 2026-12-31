@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import copy
 import hashlib
+import heapq
 import json
 import math
 import re
@@ -85,6 +86,20 @@ def _strings(value):
 def _live(doc):
     return (doc.get("managed_by") == MANAGED_BY and doc.get("active") is not False
             and not doc.get("deleted") and doc.get("state") != "archived")
+
+
+def _metadata_score(doc, terms):
+    """Match every query token within one live field, including individual aliases."""
+    for weight, fields in (
+        (5, [doc.get("name", "")]),
+        (4, _strings(doc.get("aliases"))),
+        (3, _strings(doc.get("terms"))),
+        (2, [doc.get("description", "")]),
+        (1, [doc.get("slug", "")]),
+    ):
+        if any(terms <= _terms(field) for field in fields if isinstance(field, str)):
+            return weight
+    return 0
 
 
 def _pending_parent(doc):
@@ -394,6 +409,18 @@ class LibraryQueries:
                     hit["score"] += 1
                 hit["channels"][channel] = {"rank": rank, "score": row.get("score")}
         query_terms = _terms(query)
+        # A successful native query can silently return zero while the working
+        # inventory contains matches. Recover only after the normal live recheck.
+        if not merged and query_terms:
+            recovered = self._metadata_fallback(inventory, selected, query_terms, cap)
+            if recovered:
+                channels["metadata"] = {"ok": True, "fallback": True, "count": len(recovered),
+                                        "reason": "no_live_candidates", "full_claim_text": False}
+                for rank, (weight, doc) in enumerate(recovered, 1):
+                    merged[doc["_id"]] = {
+                        "doc": doc, "score": 1 / (60 + rank),
+                        "channels": {"metadata": {"rank": rank, "score": weight}},
+                    }
         for hit in merged.values():
             doc = hit["doc"]
             positive = _terms(" ".join([str(doc.get("name", "")), str(doc.get("description", "")),
@@ -405,8 +432,8 @@ class LibraryQueries:
                  "channels": hit["channels"], "intent_overlap": hit["intent_overlap"]}
                 for hit in ranked[:top]]
         return {"hits": hits, "mode": mode,
-                "semantic": channels.get("semantic", {}).get("ok", False),
-                "degraded": native_failed,
+                "semantic": channels.get("semantic", {}).get("ok", False) and "metadata" not in channels,
+                "degraded": native_failed or "metadata" in channels,
                 "diagnostics": {"channels": channels, "scope": response_scope,
                                 "per_channel_candidate_limit": cap,
                                 "ranked_result_limit": top,
@@ -417,6 +444,19 @@ class LibraryQueries:
                                     row["semantic_text_truncated"] is None for row in hits),
                                 "enumeration": False},
                 "candidate_only": True}
+
+    def _metadata_fallback(self, inventory, selected, terms, cap):
+        # Bound the re-read to the same pool size as the native channels.
+        scores = ((-weight, cid) for cid in selected
+                  if (weight := _metadata_score(inventory[cid], terms)))
+        ids = [cid for _, cid in heapq.nsmallest(cap, scores)]
+        if not ids:
+            return []
+        current = self.collection.find(
+            {"managed_by": MANAGED_BY, "_id": {"$in": ids}}, _GRAPH_FIELDS)
+        matches = [(weight, doc) for doc in current if _live(doc)
+                   and (weight := _metadata_score(doc, terms))]
+        return sorted(matches, key=lambda item: (-item[0], item[1]["_id"]))
 
     def _keyword_fallback(self, query, selected, cap):
         terms = _terms(query)
