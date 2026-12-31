@@ -1,5 +1,9 @@
 # Prompts Log
 
+## Prompt v173 — 2026-12-31 hybrid search ordering
+
+Continuation of prompt v172. Delta from v172 to v173 covers ranking when both native channels agree on their first candidate.
+
 ## Prompt v172 — 2026-12-31 research search recovery
 
 > What are all of the ways that the research library can be evaluated? List all of them and brainstorm in what ways the research library can be improved, and implement them all, and then create a deep research library optimizer that focuses on usability, clarity, legibility, and ease of use by both a human and an agent.

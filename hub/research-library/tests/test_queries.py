@@ -442,3 +442,44 @@ def test_empty_search_rechecks_scope_revisions_and_returns_bounded_matching_term
         absent = query.search(term, scope_ids=ids[1:])
         assert absent["hits"] == [] and not absent["degraded"]
         assert "metadata" not in absent["diagnostics"]["channels"]
+
+
+@pytest.mark.parametrize("exact", [False, True])
+def test_native_consensus_beats_incidental_overlap_but_preserves_exact(store, monkeypatch, exact):
+    leader = concept("queue", search_text="retry delay")
+    incidental = concept("guide", description="retry delay for unrelated jobs")
+    store.concepts.insert_many([leader, incidental])
+    if exact:
+        store.concepts.insert_one(concept("routing", aliases=["retry delay"]))
+    monkeypatch.setattr(store.concepts, "aggregate", lambda *a, **kw: [leader, incidental])
+    query = LibraryQueries(store)
+    expected = (["c:routing"] if exact else []) + ["c:queue", "c:guide"]
+    hits = query.search("retry delay")["hits"]
+    assert [hit["id"] for hit in hits] == expected
+    assert hits[-2]["intent_overlap"] == 0 and hits[-1]["intent_overlap"] == 2
+    assert hits[-2]["score"] > hits[-1]["score"]
+    assert query.search("retry delay", top=1)["hits"][0]["id"] == expected[0]
+
+
+@pytest.mark.parametrize("mode", ["keyword", "semantic", "split", "fallback"])
+def test_no_native_consensus_bonus_for_one_channel_split_or_fallback(store, monkeypatch, mode):
+    leader = concept("queue", search_text="retry delay " * 5)
+    incidental = concept("guide", description="retry delay for unrelated jobs")
+    store.concepts.insert_many([leader, incidental])
+
+    def search(pipeline, **kwargs):
+        if "$search" in pipeline[0]:
+            if mode == "fallback":
+                raise RuntimeError("Fixture native index unavailable")
+            if mode == "split":
+                return [incidental, leader]
+        return [leader, incidental]
+
+    monkeypatch.setattr(store.concepts, "aggregate", search)
+    result = LibraryQueries(store).search(
+        "retry delay", mode="hybrid" if mode in {"split", "fallback"} else mode)
+    assert [hit["id"] for hit in result["hits"]] == ["c:guide", "c:queue"]
+    if mode == "fallback":
+        assert result["degraded"]
+        assert result["diagnostics"]["channels"]["keyword"]["fallback"]
+        assert result["hits"][1]["channels"]["keyword"]["rank"] == 1
