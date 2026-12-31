@@ -151,12 +151,20 @@ the existing leased relation tool rather than editing internal flags.
 
 Hybrid fusion uses reciprocal rank fusion (`k=60`), semantic weight 1.2 and
 keyword/exact weight 1.0, plus exact-name/alias and lexical-overlap boosts.
-Candidate pools are bounded. Native text failure can fall back to a bounded
-metadata keyword scan; semantic failures report degradation rather than
-pretending embeddings succeeded. Inspect `diagnostics` before interpreting an
-empty result as absence. The active inventory safety limit is 100,000 rows;
-scope/inventory overflow fails explicitly rather than silently claiming full
-coverage.
+Candidate pools are bounded. A native text exception triggers a local keyword
+scan. When the requested channels and exact lookup together yield no live
+candidates, the service also checks the selected inventory. It matches whole
+tokens after Unicode normalization and case folding. All tokens must occur in
+one name, alias, term, description or slug. It rereads the best candidates
+before returning them. This last step covers metadata only.
+
+Hits found this way have a `metadata` channel. The response reports
+`degraded: true` and `semantic: false` even when the original vector search
+completed normally. Check the native counts in `diagnostics.channels`. An empty
+search with no metadata match does not by itself indicate a service failure.
+For coverage checks, page through the inventory. Search candidates alone
+cannot establish absence or support a claim. The inventory safety limit is
+100,000 rows. Scope and inventory overflow fail explicitly.
 
 The semantic input retains its 30,000 UTF-8 byte budget. A result's
 `semantic_text_truncated` is true when later text falls outside that input,

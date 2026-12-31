@@ -121,3 +121,9 @@ The owner can enable research_finalize_trusted to hand an exact, leased revision
 Delta from 0.2.18. A large family could time out while reading each source repeatedly. A dedicated assembly run now takes exact manifest IDs from existing runs. It checks source heads and full evidence in batches under the destination lease, then produces only the combined files. Ordinary compilation retains its existing inputs.
 
 Use the saved request and run revision for recovery. Check for progress before replaying an interruption. The test suite covers multiple source runs, stale proof, replaced outputs, interrupted writes and writer authorization. Verify the installed schema, terminal receipt, member hashes and both index counts in the research library after deployment. Keep private run IDs and research outside this repository.
+
+## 2026-12-31 — Research service 0.2.20
+
+Delta from 0.2.19. Successful empty native searches could miss terms in active records. The concept search now checks scoped metadata after an empty result and rereads bounded candidates. Clients can identify fallback results in the metadata channel. The response withholds semantic credit for these matches. No search indexes or source records change.
+
+Check live searches against a known acronym, an unrelated term and a restricted scope after loading the wheel. Keep native index readiness separate from metadata recovery.

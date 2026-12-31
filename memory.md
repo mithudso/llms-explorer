@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.217 — 2026-12-31 research search recovery
+
+Delta from v0.22.216 for prompt v172. Service 0.2.20 recovers scoped metadata candidates when native lookups return no live hits. Check the metadata channel before judging retrieval coverage. The hub log records verification and rollout.
+
 ## v0.22.216 — 2026-12-21 shared research compiler
 
 Delta from v0.22.215 for prompt v171. Service 0.2.19 can assemble a family from current trusted concept manifests in multiple runs. Verify the deployed tool schema, exact membership and both search receipts separately. The hub log describes recovery.

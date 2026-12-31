@@ -390,3 +390,55 @@ def test_search_batches_fresh_candidates_and_returns_current_revision_after_inde
     assert len(result["hits"]) == 1 and result["hits"][0]["id"] == "c:kept"
     assert result["hits"][0]["revision"] == 9
     assert result["hits"][0]["description"] == "current working revision"
+
+
+@pytest.mark.parametrize("mode", ["hybrid", "keyword", "semantic"])
+@pytest.mark.parametrize("breadth", ["broad", "narrow"])
+def test_empty_native_search_recovers_live_metadata_without_claiming_semantics(
+        store, monkeypatch, mode, breadth):
+    store.concepts.insert_many([
+        concept("root"),
+        concept("spins", aliases=["Convection compensated DOSY"], parent_id="c:root"),
+        concept("outside", terms=["DOSY"]),
+        concept("retired", parent_id="c:root", terms=["DOSY"], state="archived"),
+        concept("off", parent_id="c:root", terms=["DOSY"], active=False),
+        concept("gone", parent_id="c:root", terms=["DOSY"], deleted=True),
+        concept("other", parent_id="c:root", terms=["DOSY"], managed_by="other"),
+        concept("accidental", description="dosymeter", parent_id="c:root"),
+    ])
+    monkeypatch.setattr(store.concepts, "aggregate", lambda *a, **kw: [])
+    result = LibraryQueries(store).search("ｄＯＳｙ", mode=mode, breadth=breadth, topic_id="c:root")
+    expected = {"c:spins", "c:outside"} if breadth == "broad" else {"c:spins"}
+    assert {hit["id"] for hit in result["hits"]} == expected
+    assert result["candidate_only"] and result["degraded"] and not result["semantic"]
+    channels = result["diagnostics"]["channels"]
+    assert channels["metadata"]["fallback"] and not channels["metadata"]["full_claim_text"]
+    assert channels["metadata"]["count"] == len(expected)
+    assert all(channel["count"] == 0 for key, channel in channels.items() if key != "metadata")
+    assert all(set(hit["channels"]) == {"metadata"} for hit in result["hits"])
+
+
+def test_empty_search_rechecks_scope_revisions_and_returns_bounded_matching_terms(store, monkeypatch):
+    store.concepts.insert_many([
+        concept("a", terms=["Quantum chemistry"]),
+        concept("b", description="Quantum chemistry of ions"),
+        concept("c", name="Quantum–chemistry of water"),
+        concept("d", terms=["quantum chemistry"]),
+        concept("outside", terms=["Quantum chemistry"]),
+    ])
+
+    def empty(*a, **kw):
+        store.concepts.update_one({"_id": "c:a"}, {"$set": {"deleted": True}})
+        store.concepts.update_one({"_id": "c:b"}, {"$set": {"description": "Unrelated"}})
+        return []
+
+    monkeypatch.setattr(store.concepts, "aggregate", empty)
+    query = LibraryQueries(store)
+    ids = ["c:a", "c:b", "c:c", "c:d"]
+    results = query.search("quantum chemistry", scope_ids=ids, top=1)
+    assert [hit["id"] for hit in results["hits"]] == ["c:c"]
+    assert results["diagnostics"]["channels"]["metadata"]["count"] == 2
+    for term in ["quantum biology", "???"]:
+        absent = query.search(term, scope_ids=ids[1:])
+        assert absent["hits"] == [] and not absent["degraded"]
+        assert "metadata" not in absent["diagnostics"]["channels"]

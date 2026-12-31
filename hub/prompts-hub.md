@@ -74,3 +74,9 @@ The user restored Wrangler login and supplied a fine-grained GitHub key for priv
 > Yes update the shared research compiler
 
 Delta from v12 to v13 covers reuse of verified concept packs across research runs.
+
+## Prompt v14 — 2026-12-31
+
+> What are all of the ways that the research library can be evaluated? List all of them and brainstorm in what ways the research library can be improved, and implement them all, and then create a deep research library optimizer that focuses on usability, clarity, legibility, and ease of use by both a human and an agent.
+
+Delta from v13 to v14 covers missed concept searches.

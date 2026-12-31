@@ -1,5 +1,11 @@
 # Prompts Log
 
+## Prompt v172 — 2026-12-31 research search recovery
+
+> What are all of the ways that the research library can be evaluated? List all of them and brainstorm in what ways the research library can be improved, and implement them all, and then create a deep research library optimizer that focuses on usability, clarity, legibility, and ease of use by both a human and an agent.
+
+Delta from prompt v171 to v172. This change covers the shared search service.
+
 ## Prompt v171 — 2026-12-21 shared research compiler
 
 > Yes update the shared research compiler
