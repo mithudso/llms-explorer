@@ -426,7 +426,15 @@ class LibraryQueries:
             positive = _terms(" ".join([str(doc.get("name", "")), str(doc.get("description", "")),
                                         *_strings(doc.get("aliases")), *_strings(doc.get("terms"))]))
             hit["intent_overlap"] = len(query_terms & positive)
-            hit["score"] += 0.04 * len(query_terms & positive) / max(1, len(query_terms))
+            # The joint native leader already has the largest reciprocal rank
+            # score. Give it the full bounded boost so incidental word matches
+            # cannot displace it. Exact identities retain their separate +1.
+            ranks = hit["channels"]
+            consensus = (channels.get("keyword", {}).get("atlas") is True
+                         and ranks.get("keyword", {}).get("rank") == 1
+                         and ranks.get("semantic", {}).get("rank") == 1)
+            overlap = hit["intent_overlap"] / max(1, len(query_terms))
+            hit["score"] += 0.04 * (1.0 if consensus else overlap)
         ranked = sorted(merged.values(), key=lambda hit: (-hit["score"], hit["doc"]["_id"]))
         hits = [{**_summary(hit["doc"]), "score": round(hit["score"], 8),
                  "channels": hit["channels"], "intent_overlap": hit["intent_overlap"]}

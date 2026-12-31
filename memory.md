@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.218 — 2026-12-31 hybrid search ordering
+
+Delta from v0.22.217 for prompt v173. Service 0.2.21 preserves native agreement ahead of incidental metadata matches while keeping exact lookups first. The hub log records verification and rollout.
+
 ## v0.22.217 — 2026-12-31 research search recovery
 
 Delta from v0.22.216 for prompt v172. Service 0.2.20 recovers scoped metadata candidates when native lookups return no live hits. Check the metadata channel before judging retrieval coverage. The hub log records verification and rollout.

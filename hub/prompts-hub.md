@@ -80,3 +80,7 @@ Delta from v12 to v13 covers reuse of verified concept packs across research run
 > What are all of the ways that the research library can be evaluated? List all of them and brainstorm in what ways the research library can be improved, and implement them all, and then create a deep research library optimizer that focuses on usability, clarity, legibility, and ease of use by both a human and an agent.
 
 Delta from v13 to v14 covers missed concept searches.
+
+## Prompt v15 — 2026-12-31
+
+Continuation of prompt v14. Delta from v14 to v15 covers the ordering of joint native search leaders and their controls.
