@@ -1,5 +1,9 @@
 # Prompts Log
 
+## Prompt v174 — 2026-12-31 question retrieval
+
+The owner repeated prompt v172. Delta from v173 to v174 covers question retrieval when native search channels return different leading candidates.
+
 ## Prompt v173 — 2026-12-31 hybrid search ordering
 
 Continuation of prompt v172. Delta from v172 to v173 covers ranking when both native channels agree on their first candidate.

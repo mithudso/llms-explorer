@@ -133,3 +133,9 @@ Check live searches against a known acronym, an unrelated term and a restricted 
 Delta from 0.2.20. Word overlap could displace a concept ranked first by both native search channels. Joint native leaders now receive the full bounded relevance boost. Exact matches retain priority and clients still see the observed word count.
 
 Check the installed wheel with a paraphrase and a known exact lookup. Regression tests include split rankings, each channel alone, keyword fallback and top-one truncation. No index or evidence updates are needed.
+
+## 2026-12-31 — Research service 0.2.22
+
+Delta from 0.2.21. Word matches could displace a high semantic result on a full question. A steeper reciprocal rank curve now applies when both native channels contribute live candidates and there is no exact lookup. The response reports both rank parameters. No source, index or qualification changes are required.
+
+The standalone tests and the coordination suite passed locally with the maintained renderer. Read-only comparisons on a fixed question set and a separate paraphrase set improved first-place and top-five retrieval. Individual questions can still fall in rank. After activation, compare exact lookups, ordinary questions and fallback behavior on the installed version.

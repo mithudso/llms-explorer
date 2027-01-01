@@ -84,3 +84,7 @@ Delta from v13 to v14 covers missed concept searches.
 ## Prompt v15 — 2026-12-31
 
 Continuation of prompt v14. Delta from v14 to v15 covers the ordering of joint native search leaders and their controls.
+
+## Prompt v16 — 2026-12-31
+
+The owner repeated prompt v14. Delta from v15 to v16 covers natural-language questions, disagreement between channels and exact lookup safeguards.
