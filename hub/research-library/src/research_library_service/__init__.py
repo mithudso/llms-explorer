@@ -1,3 +1,3 @@
 """Versioned MongoDB research working library and coordination service."""
 
-__version__ = "0.2.21"
+__version__ = "0.2.22"

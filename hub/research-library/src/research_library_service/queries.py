@@ -88,6 +88,20 @@ def _live(doc):
             and not doc.get("deleted") and doc.get("state") != "archived")
 
 
+def _question_ranking(folded, terms, channels, merged):
+    """For questions preserve native rank contrast when both indexes contribute."""
+    if (len(terms) < 4 or channels.get("keyword", {}).get("atlas") is not True
+            or not channels.get("semantic", {}).get("ok")):
+        return False
+    if not (folded.endswith(("?", "؟")) or
+            re.match(r"(?:how|what|why|when|where|which|who)\s", folded)):
+        return False
+    live = {name for hit in merged.values() for name in hit["channels"]}
+    # A phrase can be an exact alias of several records. Preserve the
+    # established score range for all such lookups, including ties.
+    return "exact" not in live and {"semantic", "keyword"} <= live
+
+
 def _metadata_score(doc, terms):
     """Match every query token within one live field, including individual aliases."""
     for weight, fields in (
@@ -403,12 +417,18 @@ class LibraryQueries:
                 if current is None or not _live(current):
                     continue
                 hit = merged.setdefault(concept_id, {"doc": current, "score": 0.0, "channels": {}})
-                weight = 1.2 if channel == "semantic" else 1.0
-                hit["score"] += weight / (60 + rank)
-                if channel == "exact":
-                    hit["score"] += 1
                 hit["channels"][channel] = {"rank": rank, "score": row.get("score")}
         query_terms = _terms(query)
+        # Question terms often recur in the descriptions of unrelated records.
+        # Apply the steeper rank curve only after rechecking live membership.
+        question = _question_ranking(folded, query_terms, channels, merged)
+        rrf_k, semantic_weight = (1, 1.5) if question else (60, 1.2)
+        for hit in merged.values():
+            for channel, data in hit["channels"].items():
+                weight = semantic_weight if channel == "semantic" else 1.0
+                hit["score"] += weight / (rrf_k + data["rank"])
+                if channel == "exact":
+                    hit["score"] += 1
         # A successful native query can silently return zero while the working
         # inventory contains matches. Recover only after the normal live recheck.
         if not merged and query_terms:
@@ -443,6 +463,7 @@ class LibraryQueries:
                 "semantic": channels.get("semantic", {}).get("ok", False) and "metadata" not in channels,
                 "degraded": native_failed or "metadata" in channels,
                 "diagnostics": {"channels": channels, "scope": response_scope,
+                                "rrf_k": rrf_k, "semantic_weight": semantic_weight,
                                 "per_channel_candidate_limit": cap,
                                 "ranked_result_limit": top,
                                 "semantic_input_max_utf8_bytes": MAX_SEARCH_BYTES,

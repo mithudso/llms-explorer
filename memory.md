@@ -1,5 +1,9 @@
 # Memory
 
+## v0.22.219 — 2026-12-31 question retrieval
+
+Delta from v0.22.218 for prompt v174. Research service 0.2.22 preserves early native ranks for natural-language questions, including when the answer uses different words. Exact lookups, short phrases and degraded searches retain the previous policy. See the hub record for tests and rollout.
+
 ## v0.22.218 — 2026-12-31 hybrid search ordering
 
 Delta from v0.22.217 for prompt v173. Service 0.2.21 preserves native agreement ahead of incidental metadata matches while keeping exact lookups first. The hub log records verification and rollout.

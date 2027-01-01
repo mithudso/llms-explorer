@@ -149,12 +149,22 @@ remains the physical working relationship. The incomplete view adds
 credit. A normal explicit parent/child edit overrides inherited placement; use
 the existing leased relation tool rather than editing internal flags.
 
-Hybrid fusion uses reciprocal rank fusion (`k=60`), semantic weight 1.2 and
-keyword/exact weight 1.0, plus a 1.0 exact identity boost and up to 0.04
-for overlap with the query words. When both native channels rank the same
-live record first, it receives the full 0.04 boost. An exact identity still
-wins. Single channels and fallback hits receive only their actual overlap
-boost. The `intent_overlap` count always reports the observed word matches.
+A full question can paraphrase a topic without sharing many of its words.
+When both native indexes contribute live candidates and no exact match
+exists, these questions use reciprocal rank fusion with `k=1` and semantic
+weight 1.5. This gives early ranks more influence. The query needs at least
+four distinct tokens and either a final question mark (including full-width
+and Arabic forms) or an opening how, what, why, when, where, which or who.
+
+Other searches retain `k=60` and semantic weight 1.2. The response reports
+both parameters in `diagnostics.rrf_k` and `diagnostics.semantic_weight` when
+it ranks candidates. Scores order one result list. Compare ranks across
+queries. A high search score says nothing about scientific certainty.
+
+Keyword and exact weights are 1.0. Exact identities receive a separate 1.0
+boost. Overlap with query words adds up to 0.04. When both native channels
+rank the same live record first, it receives the full 0.04 boost. The
+`intent_overlap` count always reports observed word matches.
 Candidate pools are bounded. A native text exception triggers a local keyword
 scan. When the requested channels and exact lookup together yield no live
 candidates, the service also checks the selected inventory. It matches whole

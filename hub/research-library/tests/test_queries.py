@@ -483,3 +483,77 @@ def test_no_native_consensus_bonus_for_one_channel_split_or_fallback(store, monk
         assert result["degraded"]
         assert result["diagnostics"]["channels"]["keyword"]["fallback"]
         assert result["hits"][1]["channels"]["keyword"]["rank"] == 1
+
+
+@pytest.mark.parametrize("question", [
+    "How does noisy feedback change timing?",
+    "How does noisy feedback change timing",
+    "Noisy feedback can change timing？",
+    "توقيت الإشارات في النظام؟",
+])
+def test_question_ranking_respects_native_leads_and_exact_identity(store, monkeypatch, question):
+    # Two independent early semantic candidates have no literal query matches.
+    # A broad guide and several weak neighbors repeat much of the question.
+    first = concept("oscillation")
+    second = concept("frequency")
+    broad = [concept("general" + str(n), description=question) for n in range(8)]
+    store.concepts.insert_many([first, second, *broad])
+
+    def native(pipeline, **kwargs):
+        if "$search" in pipeline[0]:
+            return [*broad[:3], first, *broad[3:]]
+        return [first, second, *broad[::-1]]
+
+    monkeypatch.setattr(store.concepts, "aggregate", native)
+    queries = LibraryQueries(store)
+    result = queries.search(question, top=5)
+    hits = result["hits"]
+    assert hits[0]["id"] == "c:oscillation"
+    assert hits[0]["intent_overlap"] == 0
+    alternate = next(h for h in hits if h["id"] == "c:frequency")
+    assert set(alternate["channels"]) == {"semantic"}
+    assert result["diagnostics"]["rrf_k"] == 1
+    assert result["diagnostics"]["semantic_weight"] == 1.5
+    assert not result["degraded"]
+    assert queries.search(question, top=1)["hits"] == hits[:1]
+    store.concepts.insert_one(concept("exact", aliases=[question]))
+    assert queries.search(question, top=1)["hits"][0]["id"] == "c:exact"
+
+
+@pytest.mark.parametrize("case", ["plain", "short", "fallback", "stale", "empty", "single"])
+def test_question_rank_change_needs_two_live_native_channels(store, monkeypatch, case):
+    question = {"plain": "operations research for the delivery workflow",
+                "short": "delivery workflow?"}.get(case, "What affects the delivery workflow?")
+    a = concept("dispatch")
+    b = concept("operations", description=question)
+    store.concepts.insert_many([a, b])
+
+    def search(pipeline, **kwargs):
+        if "$search" in pipeline[0]:
+            if case == "fallback":
+                raise RuntimeError("Fixture native index unavailable")
+            if case == "stale":
+                return [concept("retired")]
+            if case == "empty":
+                return []
+            return [b, a]
+        return [a, b]
+
+    monkeypatch.setattr(store.concepts, "aggregate", search)
+    result = LibraryQueries(store).search(question, mode="semantic" if case == "single" else "hybrid")
+    assert result["hits"][0]["id"] == "c:operations"
+    assert result["diagnostics"]["rrf_k"] == 60
+    assert result["diagnostics"]["semantic_weight"] == 1.2
+
+
+def test_ambiguous_exact_question_aliases_keep_original_priority(store, monkeypatch):
+    question = "What determines the rotation period?"
+    matched = [concept("synonym" + str(i), aliases=[question]) for i in range(8)]
+    other = concept("clock")
+    store.concepts.insert_many([*matched, other])
+    monkeypatch.setattr(store.concepts, "aggregate", lambda *a, **kw: [other])
+    result = LibraryQueries(store).search(question)
+    assert {hit["id"] for hit in result["hits"][:-1]} == {row["_id"] for row in matched}
+    assert result["hits"][-1]["id"] == "c:clock"
+    assert result["diagnostics"]["rrf_k"] == 60
+    assert result["diagnostics"]["semantic_weight"] == 1.2
