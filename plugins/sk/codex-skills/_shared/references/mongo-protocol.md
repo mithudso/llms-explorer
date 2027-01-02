@@ -217,10 +217,11 @@ Checkpoint before dispatch and after each bounded return:
   Historical trusted compile receipts establish canonical artifact provenance. Never
   substitute a local path receipt.
 
-Use stable keys such as `candidate:<concept-id>`, `attempt:<concept-id>:<pass>`
-and `coverage:<question-id>`. Record requested and actual model/effort, prompt,
-input/output hashes, start/end time, tokens, provider attempt ID and cost when
-reported. Unknown cost remains unknown. Reuse successful paid work only when
+Use stable keys such as `candidate:<concept-id>`, `attempt:<concept-id>:<pass>`,
+`coverage:<question-id>` and `falsification:<concept-id>`. Record requested and
+actual model/effort, prompt, input/output hashes, start/end time, tokens,
+provider attempt ID, and cost with its `cost_basis` (see
+[Dollar budget](#dollar-budget)). Unknown cost remains unknown. Reuse successful paid work only when
 the exact brief, model/effort, source snapshots and input/output bindings match.
 No provider credentials, bearer tokens or private lease tokens enter artifacts.
 
@@ -316,16 +317,58 @@ rationale and unverified status. Do not label proposed concepts researched.
 viable candidates through the same fenced `/dr` protocol. Planning output alone
 cannot establish frontier saturation.
 
+## Dollar budget
+
+`--budget-usd N` is an optional hard cap on what one run spends on paid
+attempts. There is no implicit dollar cap. Save it as `options.budget_usd`
+before paid work and preserve it on resume. The client that dispatches the
+attempts enforces the cap from the run ledger. The server stores the option
+and the attempt rows; it does not meter spend.
+
+Give each attempt row a `cost` and a `cost_basis`:
+
+| `cost_basis` | Source of the amount |
+| --- | --- |
+| `reported` | The cost that the provider or harness returned for this attempt |
+| `estimated` | Reported tokens multiplied by a per-model rate saved as `options.usd_rates` before paid work. The user or the harness supplies the rates; never take one from memory |
+| `unknown` | Neither is available. Record no amount, and never count it as zero |
+
+Before each paid dispatch, page this run's `attempt` rows and add every
+recorded cost, failed attempts included. Dispatch only when that spend, plus a
+reservation for each attempt in flight, leaves room for the next attempt.
+Reserve the largest cost this run has recorded for the same stage. A stage
+with no recorded cost yet runs one attempt alone, so its first cost is known
+before any fan-out. A nested run or background delegate, a scout included,
+receives an explicit share of the remaining budget: state the share in its
+brief, save it as the nested run's own `budget_usd`, and hold it as a
+reservation until the recorded cost replaces it. A delegate that never reports
+its cost keeps its share reserved.
+
+When the next attempt does not fit, stop new paid dispatch, finish persistence
+for in-flight returns and exit `BUDGET_EXHAUSTED` with the spend and the cap. An
+attempt already in flight can pass the cap by at most its own cost; report any
+overshoot. Under a cap, an attempt that returns with `unknown` cost leaves the
+cap unverifiable: stop new paid dispatch and exit `BUDGET_EXHAUSTED` with the
+reason `cost unmeasured`. If a planned stage has neither a reported cost nor a
+saved rate for its model, say so and ask for rates or another budget before
+creating the run.
+
+Reused accepted work adds no new cost. On resume, recorded spend still counts;
+continuing after a dollar stop needs an explicitly raised cap. Claim-validation
+and frontier-expansion runs are separate runs with their own options: this cap
+does not cover them. Without a cap, still record `cost` and `cost_basis` per
+attempt, and report the total with the count of unknown-cost attempts.
+
 ## Stops and reporting
 
-At each phase boundary check explicit time, count and round/pass budgets. Stop
+At each phase boundary check explicit time, count, round/pass and dollar budgets. Stop
 new dispatch on expiry; finish persistence for all in-flight returns and preserve
 the exact next action before releasing owned leases. A user STOP or hold takes
 precedence. Retry recognized transient transport failures at most twice within
 the original deadline. Keep all failed and successful attempts.
 
-Report the run ID, actual phase/state, scope and budgets, researched/qualified/
-withheld counts, every remaining/excluded category, stop reason, exact artifact
+Report the run ID, actual phase/state, scope and budgets, spend by cost basis,
+researched/qualified/withheld counts, every remaining/excluded category, stop reason, exact artifact
 IDs and separate gate/compile/index outcomes. Link to service-provided artifact
 URLs when available. Missing required stages mean partial or blocked completion.
 Do not report a bounded queue, productive budget stop, or proposed frontier as

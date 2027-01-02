@@ -6,8 +6,9 @@ research brief to [dr.md](dr.md). Keep family mapping, research completion, and 
 
 Defaults: threshold `3.2/5`, `maxRounds=3` frontier re-expansions after Round 0,
 no concept-count cap, and no implicit wall-clock cap. Honor explicit
-`--threshold`, `--max-rounds`, `--max-concepts` and `--budget-minutes`. Count
-concepts, not cluster calls, against an explicit concept budget.
+`--threshold`, `--max-rounds`, `--max-concepts`, `--budget-minutes` and
+`--budget-usd`. Count concepts, not cluster calls, against an explicit concept
+budget.
 
 ## Map and inventory
 
@@ -87,8 +88,8 @@ Memory-only candidate generation never counts as an evidence-grounded empty roun
 
 ## Stop verdicts
 
-Check budgets before asserting saturation. An ordinary reached time/count/round
-cap is `BUDGET_EXHAUSTED`, even when the queue is small. If the blind review has
+Check budgets before asserting saturation. An ordinary reached time, count,
+round or dollar cap is `BUDGET_EXHAUSTED`, even when the queue is small. If the blind review has
 already produced corroborated dissent, retain `SATURATION-DISSENT` at the cap;
 do not erase that observed gap with a generic budget verdict. Save every outstanding viable
 row with CVS and next action; drain persistence for all in-flight returns. Skip

@@ -4,7 +4,7 @@ description: >-
   Research a named topic with MongoDB-backed sources, claims and resumable attempts. Save a cited skill artifact on request.
   TRIGGER: "/sk:dr TOPIC", "SK deep research TOPIC", "research a topic using the Mongo research library".
   SKIP: family gap mapping to sk:cfe; measured depth inside one concept to sk:rabbithole; ordinary library lookup without research; research that names neither SK nor the Mongo research library, which belongs to the global /dr (check its installed storage policy).
-argument-hint: "<topic> [--depth quick|standard|saturate] [--resume RUN_ID] [--dry-run] [--budget-minutes N]"
+argument-hint: "<topic> [--depth quick|standard|saturate] [--resume RUN_ID] [--dry-run] [--budget-minutes N] [--budget-usd N]"
 model: claude-sonnet-5-5
 effort: max
 ---
@@ -28,7 +28,8 @@ Stop before scout requests, paid calls, leases, writes or bookkeeping.
 Pass through `--resume RUN_ID`, `--continue-queue`, `--expand-frontier`,
 `--research`, `--dry-run`, `--depth quick|standard|saturate`, `--threshold N`,
 `--max-rounds N`, `--max-passes N`, explicit `--max-concepts N`,
-`--budget-minutes N` and any option its reference defines. Use only options
+`--budget-minutes N`, `--budget-usd N` and any option its reference defines.
+Use only options
 relevant to the selected mode, preserving saved options on resume. Frontier
 expansion plans candidates by default; `--research` or authorized full-suite scope
 enables its research. Resolve the required subject or run ID before creating a

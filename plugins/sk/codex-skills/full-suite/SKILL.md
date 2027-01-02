@@ -28,7 +28,8 @@ Stop before scout requests, paid calls, leases, writes or bookkeeping.
 Pass through `--resume RUN_ID`, `--continue-queue`, `--expand-frontier`,
 `--research`, `--dry-run`, `--depth quick|standard|saturate`, `--threshold N`,
 `--max-rounds N`, `--max-passes N`, explicit `--max-concepts N`,
-`--budget-minutes N`, `--no-scout` and any option its reference defines. Use only
+`--budget-minutes N`, `--budget-usd N`, `--no-scout` and any option its reference
+defines. Use only
 options relevant to the selected mode, preserving saved options on resume.
 Frontier expansion plans candidates by default; `--research` or authorized
 full-suite scope enables its research. Resolve the required subject or run ID
