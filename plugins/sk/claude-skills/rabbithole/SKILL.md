@@ -4,7 +4,7 @@ description: >-
   Deepen one concept through source-bound atomic claims and measured novelty passes, storing its dossier, attempts and continuation in the MongoDB research library.
   TRIGGER: "/sk:rabbithole CONCEPT", "SK deepen this concept to exhaustion", "go as deep as possible using the research library".
   SKIP: family/domain gap discovery to sk:cfe; ordinary one-pass topic research to sk:dr; extraction from a supplied corpus without new research; depth work that names neither SK nor the Mongo research library, which belongs to the global /rabbithole (check its installed storage policy).
-argument-hint: "<concept> [--max-passes N] [--resume RUN_ID] [--dry-run] [--budget-minutes N]"
+argument-hint: "<concept> [--max-passes N] [--resume RUN_ID] [--dry-run] [--budget-minutes N] [--budget-usd N]"
 model: claude-sonnet-5-5
 effort: max
 ---
@@ -28,7 +28,8 @@ Stop before scout requests, paid calls, leases, writes or bookkeeping.
 Pass through `--resume RUN_ID`, `--continue-queue`, `--expand-frontier`,
 `--research`, `--dry-run`, `--depth quick|standard|saturate`, `--threshold N`,
 `--max-rounds N`, `--max-passes N`, explicit `--max-concepts N`,
-`--budget-minutes N` and any option its reference defines. Use only options
+`--budget-minutes N`, `--budget-usd N` and any option its reference defines.
+Use only options
 relevant to the selected mode, preserving saved options on resume. Frontier
 expansion plans candidates by default; `--research` or authorized full-suite scope
 enables its research. Resolve the required subject or run ID before creating a

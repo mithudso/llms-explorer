@@ -4,12 +4,14 @@ Read [mongo-protocol.md](mongo-protocol.md), [evidence.md](evidence.md) and
 [dr.md](dr.md). Exhaust one concept's mechanism, parts, limits, exceptions,
 history and disagreement. A family or adjacency map belongs to [cfe.md](cfe.md).
 If the subject is a family, resolve one concrete entry concept before creating
-a depth run. Default `maxPasses=6`; honor explicit `--max-passes` and time caps.
+a depth run. Default `maxPasses=6`; honor explicit `--max-passes`, time and
+dollar caps.
 
 1. Save a boundary statement with the full commissioned question. Its mechanism,
    internals, variants, primary sources and limits are in scope; sibling and
-   adjacent concepts become a CFE handoff. Reuse an exact existing run on explicit
-   resume. Run stored-source preflight first. Read applicable snapshots and
+   adjacent concepts become a CFE handoff. Before pass 0, also save the entry
+   concept's falsification statement as [DR](dr.md#execute) step 2 describes.
+   Reuse an exact existing run on explicit resume. Run stored-source preflight first. Read applicable snapshots and
    send any material source gap through the nonblocking handoff. Save the
    current layer and move to a ready question while that evidence is pending.
 2. Pass 0 establishes a broad atomic-claim baseline through DR's deep lane: two
@@ -32,7 +34,7 @@ a depth run. Default `maxPasses=6`; honor explicit `--max-passes` and time caps.
    claims means an insufficient-data stop, not a fabricated zero-rate saturation.
 6. Stop at two consecutive deepening passes each below `0.05`, using different
    question angles, with adequate source floors. That measured verdict is
-   `SATURATED-DEPTH`. A maxPasses/time cap is `BUDGET_EXHAUSTED`; report the last
+   `SATURATED-DEPTH`. A maxPasses, time or dollar cap is `BUDGET_EXHAUSTED`; report the last
    rate and remaining promising questions. Budget precedence prevents a cap exit
    from becoming a saturation claim. If new material keeps crossing into
    siblings, exit `BOUNDARY-BREACH` and hand those concepts to CFE rather than

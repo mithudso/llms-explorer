@@ -243,6 +243,53 @@ def test_both_exports_reserve_outside_lookup_for_scouts(bundle):
         assert "Complete negation against ingested evidence" in dr
 
 
+def test_both_exports_carry_budget_confidence_and_falsification_controls(bundle):
+    for client in ("claude", "codex"):
+        root = bundle / f"plugins/sk/{client}-skills"
+        for mode in contract.MODES:
+            assert "`--budget-usd N`" in (root / mode / "SKILL.md").read_text()
+        shared = root / "_shared/references"
+        protocol = " ".join((shared / "mongo-protocol.md").read_text().split())
+        assert "There is no implicit dollar cap" in protocol
+        assert "`options.budget_usd`" in protocol and "`options.usd_rates`" in protocol
+        assert "never count it as zero" in protocol
+        assert "exit `BUDGET_EXHAUSTED` with the reason `cost unmeasured`" in protocol
+        assert "it does not meter spend" in protocol
+        evidence = " ".join((shared / "evidence.md").read_text().split())
+        labels = [evidence.index(f"| `{label}` |") for label in ("high", "medium", "low", "unreviewed")]
+        assert labels == sorted(labels)
+        assert "It is not a validation verdict" in evidence
+        assert "a `medium` Security or Science claim leaves that floor unmet" in evidence
+        dr = " ".join((shared / "dr.md").read_text().split())
+        assert dr.index("`falsification:<concept-id>`") < dr.index("Dispatch bounded workers")
+        assert "Do not rewrite it once an attempt exists" in dr
+        assert "`untested` leaves that negation gap open" in dr
+        assert "falsification statement" in (shared / "rabbithole.md").read_text()
+    assert "`--budget-usd N`" in (bundle / str(contract.ROUTER) / "SKILL.md").read_text()
+
+
+def test_guide_budget_options_and_falsification_rows_match_public_mcp(native_sk):
+    call, guide = native_sk.call, " ".join(native_sk.guide.split())
+    rates = {"fixture-model": {"input_per_million": 1.0, "output_per_million": 4.0}}
+    assert "`options.budget_usd`" in guide and "`options.usd_rates`" in guide
+    created = call("research_run_create", mode="dr", subject="Budgeted topic", prompt="Budgeted topic",
+                   owner="fixture", options={"budget_usd": 5, "usd_rates": rates})
+    run = created["run"]
+    assert run["options"] == {"budget_usd": 5, "usd_rates": rates}
+    args = {"run_id": run["_id"], "owner": "fixture", "lease_token": created["lease_token"]}
+    assert "`falsification:<concept-id>`" in guide and "`cost_basis`" in guide
+    statement = call("research_run_item_put", **args, expected_revision=run["revision"],
+                     key="falsification:concept:fixture", kind="question",
+                     data={"expected": "holds", "disconfirmed_by": "a counterexample"})
+    attempt = call("research_run_item_put", **args, expected_revision=statement["run"]["revision"],
+                   key="attempt:concept:fixture:0", kind="attempt",
+                   data={"cost": 0.25, "cost_basis": "estimated"})
+    rows = {row["key"]: row for row in call("research_run_ledger", run_id=run["_id"])["items"]}
+    assert rows["attempt:concept:fixture:0"]["data"] == {"cost": 0.25, "cost_basis": "estimated"}
+    assert (rows["falsification:concept:fixture"]["run_revision"]
+            < rows["attempt:concept:fixture:0"]["run_revision"] == attempt["run"]["revision"])
+
+
 def test_agents_use_first_pass_and_defer_scout_work(bundle):
     for client in ("claude", "codex"):
         shared = bundle / f"plugins/sk/{client}-skills/_shared/references"

@@ -41,7 +41,8 @@ of `mongo-protocol.md`. Frontier planning starts paid research only with
 
 Accept `--resume RUN_ID`, `--dry-run`, `--depth quick|standard|saturate`,
 `--threshold N`, `--max-rounds N`, `--max-passes N`, explicit `--max-concepts N`,
-`--budget-minutes N` and, for `full-suite`, `--no-scout`, where relevant. Preserve
+`--budget-minutes N`, `--budget-usd N` and, for `full-suite`, `--no-scout`, where
+relevant. Preserve
 saved options on resume unless the user changes them. A bare command needs a
 subject or a resolvable run ID; ask for that missing input before creating a run.
 A lookup, status request or `--dry-run` (`--dryRun`) uses stored evidence only.

@@ -76,6 +76,32 @@ prior verdicts and immutable snapshots. A citation-format defect may be
 recorded by the separate [claim-validation agent](claim-validation.md)
 without reopening the research queue.
 
+## Confidence from counted evidence
+
+Set each claim's `confidence` from the evidence that was read and bound, not
+from how certain the author feels. Count the independent originating
+organizations whose complete bound spans support the claim for the same
+product, version and conditions. Mirrors, syndicated copies and citation chains
+to one origin count once. Use the originating organizations already recorded
+for the concept.
+
+| `confidence` | Counted evidence |
+| --- | --- |
+| `high` | At least 2 independent originating organizations, at least one of them with the domain's required primary evidence |
+| `medium` | 1 originating organization, with the domain's required primary evidence |
+| `low` | Complete bound spans, none of them the domain's required primary evidence |
+| `unreviewed` | No complete bound span |
+
+Lower a `high` or `medium` label one step when a credible contradiction is
+unresolved, or when the spans support only part of the claim's stated scope.
+Write the label, not a number. Recount and save the label in the same edit
+whenever a claim's evidence changes.
+
+The label states how much evidence was counted. It is not a validation verdict:
+[claim-validation](claim-validation.md) findings are stored separately and do
+not change it. The domain authority floor still decides required coverage: a
+`medium` Security or Science claim leaves that floor unmet.
+
 ## Whole question and derived artifacts
 
 Maintain a question-coverage ledger: each commissioned question and subquestion
